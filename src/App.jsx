@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Sparkles, ImagePlus, Video, WandSparkles, Upload, ArrowUp } from 'lucide-react';
+import { Sparkles, ImagePlus, Video, WandSparkles, Upload, ArrowUp, Save, FolderOpen, Trash2 } from 'lucide-react';
 
 const API = import.meta.env.VITE_DELVA_API_URL || 'http://localhost:4000';
 const styles = ['Whiteboard', '2D', '3D', 'Explainer', '4D-style'];
@@ -19,6 +19,17 @@ export default function App() {
   const [camera, setCamera] = useState('smooth, intentional camera movement');
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [assistantNote, setAssistantNote] = useState('');
+  const [savedProjects, setSavedProjects] = useState([]);
+  const [projectNotice, setProjectNotice] = useState('');
+
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('delva-local-projects') || '[]');
+      if (Array.isArray(stored)) setSavedProjects(stored);
+    } catch {
+      setSavedProjects([]);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -54,6 +65,26 @@ export default function App() {
     return () => { active = false; clearInterval(timer); };
   }, [job?.promptId, job?.status]);
 
+  function saveProject() {
+    if (prompt.trim().length < 8) { setError('Add an idea before saving this project.'); return; }
+    const project = { id: globalThis.crypto?.randomUUID?.() || String(Date.now()), title: prompt.trim().split(/[.!?]/)[0].slice(0, 52) || 'Untitled project', prompt, mode, style, duration, aspectRatio, mood, camera, updatedAt: new Date().toISOString() };
+    const next = [project, ...savedProjects].slice(0, 30);
+    try { localStorage.setItem('delva-local-projects', JSON.stringify(next)); setSavedProjects(next); setProjectNotice('Project saved on this device.'); setError(''); }
+    catch { setError('Could not save this project in this browser. Check available storage.'); }
+  }
+
+  function openProject(project) {
+    setPrompt(project.prompt || ''); setMode(project.mode || 't2v'); setStyle(project.style || '2D');
+    setDuration(project.duration || '10 seconds'); setAspectRatio(project.aspectRatio || '16:9');
+    setMood(project.mood || 'engaging and cinematic'); setCamera(project.camera || 'smooth, intentional camera movement');
+    setJob(null); setError(''); setProjectNotice('Project opened.'); window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function deleteProject(projectId) {
+    const next = savedProjects.filter((item) => item.id !== projectId);
+    try { localStorage.setItem('delva-local-projects', JSON.stringify(next)); setSavedProjects(next); setProjectNotice('Project deleted from this device.'); }
+    catch { setError('Could not update saved projects.'); }
+  }
   async function composePrompt() {
     if (prompt.trim().length < 8) {
       setError('Write a short idea first so DELVA can help shape it.');
@@ -183,9 +214,12 @@ export default function App() {
         {assistantNote && <p className="assistant-note" role="status">{assistantNote}</p>}
 
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="generate" disabled={busy} onClick={generate}>
-          <WandSparkles size={18} />{busy ? 'Submitting...' : 'Generate with DELVA'}<ArrowUp size={17} />
-        </button>
+        <div className="studio-actions">
+          <button type="button" className="save-project" onClick={saveProject}><Save size={16} /> Save project</button>
+          <button className="generate" disabled={busy} onClick={generate}>
+            <WandSparkles size={18} />{busy ? 'Submitting...' : 'Generate with DELVA'}<ArrowUp size={17} />
+          </button>
+        </div>
 
         {job && (
           <div className="job" aria-live="polite">
@@ -200,6 +234,11 @@ export default function App() {
             </small>
           </div>
         )}
+      </section>
+      <section className="projects">
+        <div className="projects-heading"><div><h2>Your projects</h2><p>Saved on this device · up to 30 projects</p></div><span>{savedProjects.length} saved</span></div>
+        {projectNotice && <p className="project-notice" role="status">{projectNotice}</p>}
+        {savedProjects.length === 0 ? <div className="empty-projects"><FolderOpen size={22} /><b>No saved projects yet</b><span>Save an idea to keep working on it later.</span></div> : <div className="project-list">{savedProjects.map((project) => <article className="project-card" key={project.id}><div className="project-info"><b>{project.title}</b><small>{project.style} · {project.mode === 'i2v' ? 'Image to Video' : 'Text to Video'} · {new Date(project.updatedAt).toLocaleDateString()}</small></div><button type="button" onClick={() => openProject(project)}><FolderOpen size={15} /> Open</button><button type="button" className="delete-project" onClick={() => deleteProject(project.id)} aria-label={'Delete ' + project.title}><Trash2 size={15} /></button></article>)}</div>}
       </section>
       <footer>DELVA AI · FLOWVAMARKET</footer>
     </main>
