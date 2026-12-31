@@ -13,6 +13,12 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [engineStatus, setEngineStatus] = useState('checking');
+  const [duration, setDuration] = useState('10 seconds');
+  const [aspectRatio, setAspectRatio] = useState('16:9');
+  const [mood, setMood] = useState('engaging and cinematic');
+  const [camera, setCamera] = useState('smooth, intentional camera movement');
+  const [assistantBusy, setAssistantBusy] = useState(false);
+  const [assistantNote, setAssistantNote] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -48,7 +54,7 @@ export default function App() {
     return () => { active = false; clearInterval(timer); };
   }, [job?.promptId, job?.status]);
 
-  async function generate() {
+  async function composePrompt() {\n    if (prompt.trim().length < 8) {\n      setError('Write a short idea first so DELVA can help shape it.');\n      return;\n    }\n    setAssistantBusy(true);\n    setError('');\n    setAssistantNote('');\n    try {\n      const response = await fetch(`${API}/api/v1/assistant/compose`, {\n        method: 'POST',\n        headers: { 'Content-Type': 'application/json' },\n        body: JSON.stringify({ idea: prompt.trim(), style, duration, aspectRatio, mood, camera }),\n      });\n      const data = await response.json();\n      if (!response.ok) throw new Error(data.error || 'Could not compose your prompt.');\n      setPrompt(data.result.prompt);\n      setAssistantNote(data.result.note);\n    } catch (err) {\n      setError(err.message || 'The creative assistant is unavailable.');\n    } finally {\n      setAssistantBusy(false);\n    }\n  }\n\n  async function generate() {
     if (prompt.trim().length < 8) {
       setError('Describe your animation in at least 8 characters.');
       return;
@@ -119,9 +125,37 @@ export default function App() {
           </label>
         )}
 
+        <div className="creation-settings">
+          <label>VIDEO LENGTH
+            <select value={duration} onChange={(event) => setDuration(event.target.value)}>
+              <option>5 seconds</option><option>10 seconds</option><option>15 seconds</option><option>30 seconds</option>
+            </select>
+          </label>
+          <label>ASPECT RATIO
+            <select value={aspectRatio} onChange={(event) => setAspectRatio(event.target.value)}>
+              <option>16:9</option><option>9:16</option><option>1:1</option>
+            </select>
+          </label>
+        </div>
+        <div className="creation-settings">
+          <label>MOOD
+            <input value={mood} maxLength={80} onChange={(event) => setMood(event.target.value)} />
+          </label>
+          <label>CAMERA MOVEMENT
+            <input value={camera} maxLength={120} onChange={(event) => setCamera(event.target.value)} />
+          </label>
+        </div>
+
         <label className="field" htmlFor="prompt">YOUR IDEA</label>
         <textarea id="prompt" maxLength={2000} rows={5} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Describe the scene, character, movement, camera and atmosphere..." />
-        <div className="foot"><span>DELVA · WAN 2.2 ENGINE</span><span>{prompt.length}/2000</span></div>
+        <div className="foot"><span>DELVA · WAN 2.2 ENGINE</span><span>{prompt.length}/2000</span></div>\n        <div className="assistant-row">
+          <button type="button" className="assist" onClick={composePrompt} disabled={assistantBusy || busy}>
+            <Sparkles size={16} /> {assistantBusy ? 'Shaping your idea...' : 'Help me build this prompt'}
+          </button>
+          <span>Turn a simple idea into a detailed video direction.</span>
+        </div>
+        {assistantNote && <p className="assistant-note" role="status">{assistantNote}</p>}
+
         {error && <p className="error" role="alert">{error}</p>}
         <button className="generate" disabled={busy} onClick={generate}>
           <WandSparkles size={18} />{busy ? 'Submitting...' : 'Generate with DELVA'}<ArrowUp size={17} />
