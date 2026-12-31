@@ -54,7 +54,32 @@ export default function App() {
     return () => { active = false; clearInterval(timer); };
   }, [job?.promptId, job?.status]);
 
-  async function composePrompt() {\n    if (prompt.trim().length < 8) {\n      setError('Write a short idea first so DELVA can help shape it.');\n      return;\n    }\n    setAssistantBusy(true);\n    setError('');\n    setAssistantNote('');\n    try {\n      const response = await fetch(`${API}/api/v1/assistant/compose`, {\n        method: 'POST',\n        headers: { 'Content-Type': 'application/json' },\n        body: JSON.stringify({ idea: prompt.trim(), style, duration, aspectRatio, mood, camera }),\n      });\n      const data = await response.json();\n      if (!response.ok) throw new Error(data.error || 'Could not compose your prompt.');\n      setPrompt(data.result.prompt);\n      setAssistantNote(data.result.note);\n    } catch (err) {\n      setError(err.message || 'The creative assistant is unavailable.');\n    } finally {\n      setAssistantBusy(false);\n    }\n  }\n\n  async function generate() {
+  async function composePrompt() {
+    if (prompt.trim().length < 8) {
+      setError('Write a short idea first so DELVA can help shape it.');
+      return;
+    }
+    setAssistantBusy(true);
+    setError('');
+    setAssistantNote('');
+    try {
+      const response = await fetch(`${API}/api/v1/assistant/compose`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idea: prompt.trim(), style, duration, aspectRatio, mood, camera }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not compose your prompt.');
+      setPrompt(data.result.prompt);
+      setAssistantNote(data.result.note);
+    } catch (err) {
+      setError(err.message || 'The creative assistant is unavailable.');
+    } finally {
+      setAssistantBusy(false);
+    }
+  }
+
+  async function generate() {
     if (prompt.trim().length < 8) {
       setError('Describe your animation in at least 8 characters.');
       return;
@@ -148,7 +173,8 @@ export default function App() {
 
         <label className="field" htmlFor="prompt">YOUR IDEA</label>
         <textarea id="prompt" maxLength={5000} rows={5} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Describe the scene, character, movement, camera and atmosphere..." />
-        <div className="foot"><span>DELVA · WAN 2.2 ENGINE</span><span>{prompt.length}/5000</span></div>\n        <div className="assistant-row">
+        <div className="foot"><span>DELVA · WAN 2.2 ENGINE</span><span>{prompt.length}/5000</span></div>
+        <div className="assistant-row">
           <button type="button" className="assist" onClick={composePrompt} disabled={assistantBusy || busy}>
             <Sparkles size={16} /> {assistantBusy ? 'Shaping your idea...' : 'Help me build this prompt'}
           </button>
