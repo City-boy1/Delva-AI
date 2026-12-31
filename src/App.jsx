@@ -13,7 +13,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [engineStatus, setEngineStatus] = useState('checking');
-  const [duration, setDuration] = useState('10 seconds');
+  const [duration, setDuration] = useState('5 seconds');
   const [aspectRatio, setAspectRatio] = useState('16:9');
   const [mood, setMood] = useState('engaging and cinematic');
   const [camera, setCamera] = useState('smooth, intentional camera movement');
@@ -75,7 +75,7 @@ export default function App() {
 
   function openProject(project) {
     setPrompt(project.prompt || ''); setMode(project.mode || 't2v'); setStyle(project.style || '2D');
-    setDuration(project.duration || '10 seconds'); setAspectRatio(project.aspectRatio || '16:9');
+    setDuration(project.duration || '5 seconds'); setAspectRatio(project.aspectRatio || '16:9');
     setMood(project.mood || 'engaging and cinematic'); setCamera(project.camera || 'smooth, intentional camera movement');
     setJob(null); setError(''); setProjectNotice('Project opened.'); window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -127,6 +127,18 @@ export default function App() {
       const body = new FormData();
       body.append('prompt', prompt.trim());
       body.append('style', style);
+      body.append('duration', duration);
+      body.append('aspectRatio', aspectRatio);
+      body.append('mood', mood);
+      body.append('camera', camera);
+      const seconds = Number.parseInt(duration, 10);
+      const frames = seconds * 16 + 1;
+      const dimensions = aspectRatio === '9:16' ? { width: 480, height: 832 } : aspectRatio === '1:1' ? { width: 640, height: 640 } : { width: 832, height: 480 };
+      body.append('width', String(dimensions.width));
+      body.append('height', String(dimensions.height));
+      body.append('frames', String(frames));
+      body.append('steps', '20');
+      body.append('fps', '16');
       if (mode === 'i2v') body.append('image', image);
 
       const response = await fetch(
@@ -184,7 +196,7 @@ export default function App() {
         <div className="creation-settings">
           <label>VIDEO LENGTH
             <select value={duration} onChange={(event) => setDuration(event.target.value)}>
-              <option>5 seconds</option><option>10 seconds</option><option>15 seconds</option><option>30 seconds</option>
+              <option>5 seconds</option><option>10 seconds</option><option>15 seconds</option>
             </select>
           </label>
           <label>ASPECT RATIO
