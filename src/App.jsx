@@ -147,8 +147,8 @@ export default function App() {
         </div>
 
         <label className="field" htmlFor="prompt">YOUR IDEA</label>
-        <textarea id="prompt" maxLength={2000} rows={5} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Describe the scene, character, movement, camera and atmosphere..." />
-        <div className="foot"><span>DELVA · WAN 2.2 ENGINE</span><span>{prompt.length}/2000</span></div>\n        <div className="assistant-row">
+        <textarea id="prompt" maxLength={5000} rows={5} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Describe the scene, character, movement, camera and atmosphere..." />
+        <div className="foot"><span>DELVA · WAN 2.2 ENGINE</span><span>{prompt.length}/5000</span></div>\n        <div className="assistant-row">
           <button type="button" className="assist" onClick={composePrompt} disabled={assistantBusy || busy}>
             <Sparkles size={16} /> {assistantBusy ? 'Shaping your idea...' : 'Help me build this prompt'}
           </button>
