@@ -12,6 +12,23 @@ export default function App() {
   const [job, setJob] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [engineStatus, setEngineStatus] = useState('checking');
+
+  useEffect(() => {
+    let active = true;
+    const checkEngine = async () => {
+      try {
+        const response = await fetch(`${API}/api/v1/engine/status`);
+        const data = await response.json();
+        if (active) setEngineStatus(data.ok ? 'online' : 'offline');
+      } catch {
+        if (active) setEngineStatus('offline');
+      }
+    };
+    checkEngine();
+    const timer = setInterval(checkEngine, 15000);
+    return () => { active = false; clearInterval(timer); };
+  }, []);
 
   useEffect(() => {
     if (!job?.promptId || ['completed', 'failed'].includes(job.status)) return;
@@ -69,6 +86,7 @@ export default function App() {
       <header>
         <a className="brand"><span><Sparkles size={19} /></span> DELVA <b>AI</b></a>
         <small>BY FLOWVAMARKET</small>
+        <span className={`engine-status ${engineStatus}`}><i />{engineStatus === 'online' ? 'ENGINE CONNECTED' : engineStatus === 'offline' ? 'GPU NOT CONNECTED' : 'CHECKING ENGINE'}</span>
       </header>
 
       <section className="hero">
