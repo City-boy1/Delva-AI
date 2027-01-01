@@ -4,7 +4,7 @@ DELVA AI is FlowvaMarket's creative AI studio. The frontend is React + Vite and 
 
 ## FlowvaMarket integration
 
-The browser app is not an independent account or billing system. It is launched from a signed-in FlowvaMarket session using a short-lived, single-use `flowva_ticket`. The app exchanges that ticket with FlowvaMarket's backend for a 10-minute DELVA-scoped session. It then calls only FlowvaMarket's authenticated `/api/delva/*` proxy; the private DELVA service token and ComfyUI endpoint are never sent to the browser.
+The browser app is not an independent account or billing system. It is launched from a signed-in FlowvaMarket session using a short-lived, single-use `flowva_ticket` carried in the URL fragment so it is not sent to the static host or referrer logs. The app exchanges that ticket with FlowvaMarket's backend for a 10-minute DELVA-scoped session. It then calls only FlowvaMarket's authenticated `/api/delva/*` proxy; the private DELVA service token and ComfyUI endpoint are never sent to the browser.
 
 Set `VITE_FLOWVA_API_URL` to the FlowvaMarket API base (the default is the current Flowva backend URL). Direct visits without a valid Flowva ticket show a Flowva sign-in prompt.
 
