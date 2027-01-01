@@ -153,7 +153,7 @@ export default function App() {
     if (prompt.trim().length < 8) { setError('Add an idea before saving this project.'); return; }
     const project = { id: globalThis.crypto?.randomUUID?.() || String(Date.now()), title: prompt.trim().split(/[.!?]/)[0].slice(0, 52) || 'Untitled project', prompt, mode, style, duration, aspectRatio, mood, camera, updatedAt: new Date().toISOString() };
     const next = [project, ...savedProjects].slice(0, 30);
-    try { localStorage.setItem('delva-local-projects', JSON.stringify(next)); setSavedProjects(next); setProjectNotice('Project saved on this device.'); setError(''); }
+    try { localStorage.setItem('delva-local-projects', JSON.stringify(next)); setSavedProjects(next); setProjectNotice('Idea saved on this device.'); setError(''); }
     catch { setError('Could not save this project in this browser. Check available storage.'); }
   }
 
@@ -161,12 +161,12 @@ export default function App() {
     setPrompt(project.prompt || ''); setMode(project.mode || 't2v'); setStyle(project.style || '2D');
     setDuration(project.duration || '5 seconds'); setAspectRatio(project.aspectRatio || '16:9');
     setMood(project.mood || 'engaging and cinematic'); setCamera(project.camera || 'smooth, intentional camera movement');
-    setJob(null); setError(''); setProjectNotice('Project opened.'); window.scrollTo({ top: 0, behavior: 'smooth' });
+    setJob(null); setError(''); setProjectNotice('Idea opened.'); window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function deleteProject(projectId) {
     const next = savedProjects.filter((item) => item.id !== projectId);
-    try { localStorage.setItem('delva-local-projects', JSON.stringify(next)); setSavedProjects(next); setProjectNotice('Project deleted from this device.'); }
+    try { localStorage.setItem('delva-local-projects', JSON.stringify(next)); setSavedProjects(next); setProjectNotice('Idea deleted from this device.'); }
     catch { setError('Could not update saved projects.'); }
   }
   function openInFlowvaCanvas() {
@@ -357,7 +357,7 @@ export default function App() {
 
         {error && <p className="error" role="alert">{error}</p>}
         <div className="studio-actions">
-          <button type="button" className="save-project" onClick={saveProject}><Save size={16} /> Save project</button>
+          <button type="button" className="save-project" onClick={saveProject}><Save size={16} /> Save idea</button>
           <button className="generate" disabled={busy || sessionState !== "ready"} onClick={generate}>
             <WandSparkles size={18} />{busy ? 'Submitting...' : 'Generate with DELVA'}<ArrowUp size={17} />
           </button>
@@ -378,9 +378,9 @@ export default function App() {
         )}
       </section>
       <section className="projects">
-        <div className="projects-heading"><div><h2>Your projects</h2><p>Saved on this device · up to 30 projects</p></div><span>{savedProjects.length} saved</span></div>
+        <div className="projects-heading"><div><h2>Your saved ideas</h2><p>Creative drafts on this device · up to 30 ideas</p></div><span>{savedProjects.length} saved</span></div>
         {projectNotice && <p className="project-notice" role="status">{projectNotice}</p>}
-        {savedProjects.length === 0 ? <div className="empty-projects"><FolderOpen size={22} /><b>No saved projects yet</b><span>Save an idea to keep working on it later.</span></div> : <div className="project-list">{savedProjects.map((project) => <article className="project-card" key={project.id}><div className="project-info"><b>{project.title}</b><small>{project.style} · {project.mode === 'i2v' ? 'Image to Video' : 'Text to Video'} · {new Date(project.updatedAt).toLocaleDateString()}</small></div><button type="button" onClick={() => openProject(project)}><FolderOpen size={15} /> Open</button><button type="button" className="delete-project" onClick={() => deleteProject(project.id)} aria-label={'Delete ' + project.title}><Trash2 size={15} /></button></article>)}</div>}
+        {savedProjects.length === 0 ? <div className="empty-projects"><FolderOpen size={22} /><b>No saved ideas yet</b><span>Save an idea to continue shaping it later.</span></div> : <div className="project-list">{savedProjects.map((project) => <article className="project-card" key={project.id}><div className="project-info"><b>{project.title}</b><small>{project.style} · {project.mode === 'i2v' ? 'Image to Video' : 'Text to Video'} · {new Date(project.updatedAt).toLocaleDateString()}</small></div><button type="button" onClick={() => openProject(project)}><FolderOpen size={15} /> Open</button><button type="button" className="delete-project" onClick={() => deleteProject(project.id)} aria-label={'Delete ' + project.title}><Trash2 size={15} /></button></article>)}</div>}
       </section>
       <footer>DELVA AI · FLOWVAMARKET</footer>
     </main>
