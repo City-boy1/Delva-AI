@@ -182,6 +182,16 @@ export default function App() {
         blob: videoBlob,
         mime: videoBlob.type || 'video/mp4',
         filename: 'DELVA-generation.mp4',
+        generation: {
+          prompt,
+          style,
+          duration,
+          aspectRatio,
+          mood,
+          camera,
+          promptId: job?.promptId || '',
+          generatedAt: new Date().toISOString(),
+        },
       }, editorOrigin);
       setProjectNotice('Generated video sent to FlowvaCanvas. You can now edit it on the timeline.');
     };
