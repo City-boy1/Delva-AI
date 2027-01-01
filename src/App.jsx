@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Sparkles, ImagePlus, Video, WandSparkles, Upload, ArrowUp, Save, FolderOpen, Trash2 } from 'lucide-react';
 
-const API = import.meta.env.VITE_DELVA_API_URL || 'http://localhost:4000';
+const FLOWVA_API = (import.meta.env.VITE_FLOWVA_API_URL || 'https://flowva-backend-ztai.onrender.com/api').replace(/\\/+$/, '');
+const FLOWVA_LOGIN_URL = 'https://flowvamarket.com/login.html';
 const styles = ['Whiteboard', '2D', '3D', 'Explainer', '4D-style'];
 
 export default function App() {
@@ -13,6 +14,9 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [engineStatus, setEngineStatus] = useState('checking');
+  const [sessionToken, setSessionToken] = useState('');
+  const [sessionState, setSessionState] = useState('checking');
+  const [videoObjectUrl, setVideoObjectUrl] = useState('');
   const [duration, setDuration] = useState('5 seconds');
   const [aspectRatio, setAspectRatio] = useState('16:9');
   const [mood, setMood] = useState('engaging and cinematic');
@@ -31,13 +35,60 @@ export default function App() {
     }
   }, []);
 
+  // A one-time ticket is issued by FlowvaMarket after its normal login check.
+  // Exchange it immediately and remove it from the address bar; only the
+  // short-lived, DELVA-scoped session is retained in this tab.
   useEffect(() => {
+    let active = true;
+    async function establishSession() {
+      const url = new URL(window.location.href);
+      const ticket = url.searchParams.get('flowva_ticket');
+      if (ticket) {
+        url.searchParams.delete('flowva_ticket');
+        window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+      } else {
+        try {
+          const cached = JSON.parse(sessionStorage.getItem('delva-flowva-session') || 'null');
+          if (cached?.accessToken && Number(cached.expiresAt) > Date.now()) {
+            if (active) { setSessionToken(cached.accessToken); setSessionState('ready'); }
+            return;
+          }
+        } catch { /* Invalid or unavailable tab storage: request a new ticket. */ }
+      }
+      if (!ticket) {
+        if (active) setSessionState('required');
+        return;
+      }
+      try {
+        const response = await fetch(`${FLOWVA_API}/delva/session-exchange`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ ticket }),
+        });
+        const result = await response.json();
+        const data = result.data;
+        if (!response.ok || !data?.accessToken) throw new Error(result.message || 'This Flowva sign-in link has expired.');
+        const expiresAt = Date.now() + Math.max(60, Number(data.expiresIn) || 600) * 1000;
+        sessionStorage.setItem('delva-flowva-session', JSON.stringify({ accessToken: data.accessToken, expiresAt }));
+        if (active) { setSessionToken(data.accessToken); setSessionState('ready'); }
+      } catch (err) {
+        if (active) { setSessionState('required'); setError(err.message || 'Please return to FlowvaMarket and open DELVA again.'); }
+      }
+    }
+    establishSession();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!sessionToken) return;
     let active = true;
     const checkEngine = async () => {
       try {
-        const response = await fetch(`${API}/api/v1/engine/status`);
+        const response = await fetch(`${FLOWVA_API}/delva/engine/status`, {
+          headers: { Authorization: `Bearer ${sessionToken}` },
+        });
         const data = await response.json();
-        if (active) setEngineStatus(data.ok ? 'online' : 'offline');
+        if (active) setEngineStatus(response.ok && data.ok ? 'online' : 'offline');
       } catch {
         if (active) setEngineStatus('offline');
       }
@@ -45,7 +96,31 @@ export default function App() {
     checkEngine();
     const timer = setInterval(checkEngine, 15000);
     return () => { active = false; clearInterval(timer); };
-  }, []);
+  }, [sessionToken]);
+
+  useEffect(() => {
+    if (!job?.promptId || job.status !== 'completed' || !sessionToken) return;
+    let active = true;
+    let objectUrl = '';
+    (async () => {
+      try {
+        const response = await fetch(`${FLOWVA_API}/delva/${encodeURIComponent(job.promptId)}/video`, {
+          headers: { Authorization: `Bearer ${sessionToken}` },
+        });
+        if (!response.ok) throw new Error('Your generated video could not be loaded.');
+        const blob = await response.blob();
+        if (!['video/mp4', 'video/webm', 'application/octet-stream'].includes((blob.type || '').toLowerCase())) {
+          throw new Error('The generated file is not a supported video.');
+        }
+        objectUrl = URL.createObjectURL(blob);
+        if (active) setVideoObjectUrl(objectUrl);
+        else URL.revokeObjectURL(objectUrl);
+      } catch (err) {
+        if (active) setError(err.message || 'Could not load the generated video.');
+      }
+    })();
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [job?.promptId, job?.status, sessionToken]);
 
   useEffect(() => {
     if (!job?.promptId || ['completed', 'failed'].includes(job.status)) return;
