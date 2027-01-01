@@ -177,42 +177,45 @@ export default function App() {
   function openInFlowvaCanvas() {
     if (!videoBlob) return;
     const editorOrigin = new URL(FLOWVA_EDITOR_URL).origin;
-    let editorWindow = null;
-    const onEditorReady = (event) => {
-      if (event.source !== editorWindow || event.origin !== editorOrigin || event.data?.type !== 'FLOWVA_EDITOR_READY') return;
-      window.removeEventListener('message', onEditorReady);
-      clearTimeout(timeout);
-      editorWindowRef.current = editorWindow;
-      setEditorReady(true);
-      editorWindow.postMessage({
+    const sendVideo = (target) => {
+      target.postMessage({
         type: 'FLOWVA_DELVA_LOAD_VIDEO',
         blob: videoBlob,
         mime: videoBlob.type || 'video/mp4',
         filename: 'DELVA-generation.mp4',
         generation: {
-          prompt,
-          style,
-          duration,
-          aspectRatio,
-          mood,
-          camera,
+          prompt, style, duration, aspectRatio, mood, camera,
           promptId: job?.promptId || '',
           generatedAt: new Date().toISOString(),
         },
       }, editorOrigin);
       setProjectNotice('Generated video sent to FlowvaCanvas. You can now edit it on the timeline.');
     };
+    const existing = editorWindowRef.current;
+    if (existing && !existing.closed && editorReady) {
+      existing.focus();
+      sendVideo(existing);
+      return;
+    }
+    const editorWindow = window.open(FLOWVA_EDITOR_URL, '_blank');
+    if (!editorWindow) {
+      setError('Your browser blocked the editor window. Allow pop-ups for DELVA and try again.');
+      return;
+    }
+    editorWindowRef.current = editorWindow;
+    setEditorReady(false);
+    const onEditorReady = (event) => {
+      if (event.source !== editorWindow || event.origin !== editorOrigin || event.data?.type !== 'FLOWVA_EDITOR_READY') return;
+      window.removeEventListener('message', onEditorReady);
+      clearTimeout(timeout);
+      setEditorReady(true);
+      sendVideo(editorWindow);
+    };
     const timeout = setTimeout(() => {
       window.removeEventListener('message', onEditorReady);
       setError('FlowvaCanvas did not become ready. Please try opening it again.');
     }, 20000);
     window.addEventListener('message', onEditorReady);
-    editorWindow = window.open(FLOWVA_EDITOR_URL, '_blank');
-    if (!editorWindow) {
-      clearTimeout(timeout);
-      window.removeEventListener('message', onEditorReady);
-      setError('Your browser blocked the editor window. Allow pop-ups for DELVA and try again.');
-    }
   }
 
   function openCanvasForCommands() {
