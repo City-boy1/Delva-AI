@@ -3,6 +3,7 @@ import { Sparkles, ImagePlus, Video, WandSparkles, Upload, ArrowUp, Save, Folder
 
 const FLOWVA_API = (import.meta.env.VITE_FLOWVA_API_URL || 'https://flowva-backend-ztai.onrender.com/api').replace(/\/+$/, '');
 const FLOWVA_LOGIN_URL = 'https://flowvamarket.com/login.html';
+const FLOWVA_EDITOR_URL = import.meta.env.VITE_FLOWVA_EDITOR_URL || 'https://city-boy1.github.io/flowva-editor/editor.html?workspace_id=video&preset_id=video&fresh=1&embed=1';
 const styles = ['Whiteboard', '2D', '3D', 'Explainer', '4D-style'];
 
 export default function App() {
@@ -17,6 +18,7 @@ export default function App() {
   const [sessionToken, setSessionToken] = useState('');
   const [sessionState, setSessionState] = useState('checking');
   const [videoObjectUrl, setVideoObjectUrl] = useState('');
+  const [videoBlob, setVideoBlob] = useState(null);
   const [duration, setDuration] = useState('5 seconds');
   const [aspectRatio, setAspectRatio] = useState('16:9');
   const [mood, setMood] = useState('engaging and cinematic');
@@ -112,12 +114,15 @@ export default function App() {
           headers: { Authorization: `Bearer ${sessionToken}` },
         });
         if (!response.ok) throw new Error('Your generated video could not be loaded.');
-        const blob = await response.blob();
-        if (!['video/mp4', 'video/webm', 'application/octet-stream'].includes((blob.type || '').toLowerCase())) {
+        const downloaded = await response.blob();
+        const responseType = (response.headers.get('content-type') || downloaded.type || '').toLowerCase();
+        const mime = responseType.includes('webm') ? 'video/webm' : 'video/mp4';
+        if (!['video/mp4', 'video/webm', 'application/octet-stream'].includes((downloaded.type || responseType).toLowerCase())) {
           throw new Error('The generated file is not a supported video.');
         }
+        const blob = new Blob([downloaded], { type: mime });
         objectUrl = URL.createObjectURL(blob);
-        if (active) setVideoObjectUrl(objectUrl);
+        if (active) { setVideoBlob(blob); setVideoObjectUrl(objectUrl); }
         else URL.revokeObjectURL(objectUrl);
       } catch (err) {
         if (active) setError(err.message || 'Could not load the generated video.');
@@ -164,6 +169,35 @@ export default function App() {
     try { localStorage.setItem('delva-local-projects', JSON.stringify(next)); setSavedProjects(next); setProjectNotice('Project deleted from this device.'); }
     catch { setError('Could not update saved projects.'); }
   }
+  function openInFlowvaCanvas() {
+    if (!videoBlob) return;
+    const editorOrigin = new URL(FLOWVA_EDITOR_URL).origin;
+    let editorWindow = null;
+    const onEditorReady = (event) => {
+      if (event.source !== editorWindow || event.origin !== editorOrigin || event.data?.type !== 'FLOWVA_EDITOR_READY') return;
+      window.removeEventListener('message', onEditorReady);
+      clearTimeout(timeout);
+      editorWindow.postMessage({
+        type: 'FLOWVA_DELVA_LOAD_VIDEO',
+        blob: videoBlob,
+        mime: videoBlob.type || 'video/mp4',
+        filename: 'DELVA-generation.mp4',
+      }, editorOrigin);
+      setProjectNotice('Generated video sent to FlowvaCanvas. You can now edit it on the timeline.');
+    };
+    const timeout = setTimeout(() => {
+      window.removeEventListener('message', onEditorReady);
+      setError('FlowvaCanvas did not become ready. Please try opening it again.');
+    }, 20000);
+    window.addEventListener('message', onEditorReady);
+    editorWindow = window.open(FLOWVA_EDITOR_URL, '_blank');
+    if (!editorWindow) {
+      clearTimeout(timeout);
+      window.removeEventListener('message', onEditorReady);
+      setError('Your browser blocked the editor window. Allow pop-ups for DELVA and try again.');
+    }
+  }
+
   async function composePrompt() {
     if (prompt.trim().length < 8) {
       setError('Write a short idea first so DELVA can help shape it.');
@@ -206,6 +240,8 @@ export default function App() {
     setBusy(true);
     setError('');
     setJob(null);
+    setVideoBlob(null);
+    setVideoObjectUrl('');
     try {
       const body = new FormData();
       body.append('prompt', prompt.trim());
@@ -321,7 +357,7 @@ export default function App() {
           <div className="job" aria-live="polite">
             <b>Generation {job.status || 'submitted'}</b>
             <code>{job.promptId}</code>
-            {job.status === 'completed' && videoObjectUrl && <video controls playsInline src={videoObjectUrl} />}
+            {job.status === 'completed' && videoObjectUrl && <><video controls playsInline src={videoObjectUrl} /><button type="button" className="open-editor" onClick={openInFlowvaCanvas}>Open in FlowvaCanvas</button></>}
             <small>
               {job.status === 'failed' ? (job.message || 'Generation failed. Check the engine logs.') :
                 job.status === 'completed' ? 'Your DELVA video is ready.' :
