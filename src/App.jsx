@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Sparkles, ImagePlus, Video, WandSparkles, Upload, ArrowUp, Save, FolderOpen, Trash2 } from 'lucide-react';
 
-const FLOWVA_API = (import.meta.env.VITE_FLOWVA_API_URL || 'https://flowva-backend-ztai.onrender.com/api').replace(/\\/+$/, '');
+const FLOWVA_API = (import.meta.env.VITE_FLOWVA_API_URL || 'https://flowva-backend-ztai.onrender.com/api').replace(/\/+$/, '');
 const FLOWVA_LOGIN_URL = 'https://flowvamarket.com/login.html';
 const styles = ['Whiteboard', '2D', '3D', 'Explainer', '4D-style'];
 
