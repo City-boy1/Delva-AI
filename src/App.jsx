@@ -42,9 +42,13 @@ export default function App() {
     let active = true;
     async function establishSession() {
       const url = new URL(window.location.href);
-      const ticket = url.searchParams.get('flowva_ticket');
+      const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
+      const ticket = hashParams.get('flowva_ticket');
       if (ticket) {
-        url.searchParams.delete('flowva_ticket');
+        // Keep the one-time ticket in the URL fragment only (never sent to
+        // GitHub Pages or included in HTTP referrer headers), then erase it.
+        hashParams.delete('flowva_ticket');
+        url.hash = hashParams.toString();
         window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
       } else {
         try {
