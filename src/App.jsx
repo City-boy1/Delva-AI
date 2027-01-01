@@ -239,13 +239,14 @@ export default function App() {
       <header>
         <a className="brand"><span><Sparkles size={19} /></span> DELVA <b>AI</b></a>
         <small>BY FLOWVAMARKET</small>
-        <span className={`engine-status ${engineStatus}`}><i />{engineStatus === 'online' ? 'ENGINE CONNECTED' : engineStatus === 'offline' ? 'GPU NOT CONNECTED' : 'CHECKING ENGINE'}</span>
+        <span className={`engine-status ${engineStatus}`}><i />{sessionState !== 'ready' ? 'FLOWVA SIGN-IN REQUIRED' : engineStatus === 'online' ? 'ENGINE CONNECTED' : engineStatus === 'offline' ? 'GPU NOT CONNECTED' : 'CHECKING ENGINE'}</span>
       </header>
 
       <section className="hero">
         <label>✦ YOUR CREATIVE AI STUDIO</label>
         <h1>Imagine it.<br /><em>Bring it to life.</em></h1>
         <p>Shape your ideas and turn them into animation with DELVA.</p>
+        {sessionState !== 'ready' && <div className="session-notice" role="status"><b>Continue with your FlowvaMarket account</b><span>Sign in or create your FlowvaMarket account, then open DELVA from there to securely connect your workspace.</span><a href={FLOWVA_LOGIN_URL}>Sign in to FlowvaMarket</a>{sessionState === 'checking' && <small>Checking your sign-in link…</small>}</div>}
       </section>
 
       <section className="studio">
@@ -297,7 +298,7 @@ export default function App() {
         <textarea id="prompt" maxLength={5000} rows={5} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Describe the scene, character, movement, camera and atmosphere..." />
         <div className="foot"><span>DELVA · WAN 2.2 ENGINE</span><span>{prompt.length}/5000</span></div>
         <div className="assistant-row">
-          <button type="button" className="assist" onClick={composePrompt} disabled={assistantBusy || busy}>
+          <button type="button" className="assist" onClick={composePrompt} disabled={assistantBusy || busy || sessionState !== 'ready'}>
             <Sparkles size={16} /> {assistantBusy ? 'Shaping your idea...' : 'Help me build this prompt'}
           </button>
           <span>Turn a simple idea into a detailed video direction.</span>
@@ -307,7 +308,7 @@ export default function App() {
         {error && <p className="error" role="alert">{error}</p>}
         <div className="studio-actions">
           <button type="button" className="save-project" onClick={saveProject}><Save size={16} /> Save project</button>
-          <button className="generate" disabled={busy} onClick={generate}>
+          <button className="generate" disabled={busy || sessionState !== "ready"} onClick={generate}>
             <WandSparkles size={18} />{busy ? 'Submitting...' : 'Generate with DELVA'}<ArrowUp size={17} />
           </button>
         </div>
@@ -316,7 +317,7 @@ export default function App() {
           <div className="job" aria-live="polite">
             <b>Generation {job.status || 'submitted'}</b>
             <code>{job.promptId}</code>
-            {job.status === 'completed' && job.videoUrl && <video controls playsInline src={API + job.videoUrl} />}
+            {job.status === 'completed' && videoObjectUrl && <video controls playsInline src={videoObjectUrl} />}
             <small>
               {job.status === 'failed' ? (job.message || 'Generation failed. Check the engine logs.') :
                 job.status === 'completed' ? 'Your DELVA video is ready.' :
