@@ -129,7 +129,7 @@ export default function App() {
       try {
         const response = await fetch(`${FLOWVA_API}/delva/${encodeURIComponent(job.promptId)}`, { headers: { Authorization: `Bearer ${sessionToken}` } });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Could not check generation status.');
+        if (!response.ok) throw new Error(data.message || data.error || 'Could not check generation status.');
         if (active) setJob(data.data || data);
       } catch (err) {
         if (active) setError(`Unable to check generation status: ${err.message}`);
@@ -225,7 +225,7 @@ export default function App() {
         { method: 'POST', headers: { Authorization: `Bearer ${sessionToken}` }, body },
       );
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Generation request failed.');
+      if (!response.ok) throw new Error(data.message || data.error || 'Generation request failed.');
       setJob(data.data || data);
     } catch (err) {
       setError(err.message || 'Something went wrong. Please try again.');
