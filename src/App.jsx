@@ -30,6 +30,7 @@ export default function App() {
   const [chatMessages, setChatMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
   const [chatBusy, setChatBusy] = useState(false);
+  const [editorReady, setEditorReady] = useState(false);
   const editorWindowRef = useRef(null);
 
   useEffect(() => {
@@ -182,6 +183,7 @@ export default function App() {
       window.removeEventListener('message', onEditorReady);
       clearTimeout(timeout);
       editorWindowRef.current = editorWindow;
+      setEditorReady(true);
       editorWindow.postMessage({
         type: 'FLOWVA_DELVA_LOAD_VIDEO',
         blob: videoBlob,
@@ -211,6 +213,38 @@ export default function App() {
       window.removeEventListener('message', onEditorReady);
       setError('Your browser blocked the editor window. Allow pop-ups for DELVA and try again.');
     }
+  }
+
+  function openCanvasForCommands() {
+    const existing = editorWindowRef.current;
+    if (existing && !existing.closed && editorReady) {
+      existing.focus();
+      setProjectNotice('FlowvaCanvas is open. You can now apply DELVA editing proposals.');
+      return;
+    }
+    const editorOrigin = new URL(FLOWVA_EDITOR_URL).origin;
+    const editorWindow = window.open(FLOWVA_EDITOR_URL, '_blank');
+    if (!editorWindow) {
+      setError('Your browser blocked the editor window. Allow pop-ups for DELVA and try again.');
+      return;
+    }
+    editorWindowRef.current = editorWindow;
+    setEditorReady(false);
+    let settled = false;
+    const onReady = (event) => {
+      if (event.source !== editorWindow || event.origin !== editorOrigin || event.data?.type !== 'FLOWVA_EDITOR_READY') return;
+      settled = true;
+      window.removeEventListener('message', onReady);
+      clearTimeout(timeout);
+      setEditorReady(true);
+      setProjectNotice('FlowvaCanvas is ready. DELVA can now propose edits to the open canvas.');
+    };
+    const timeout = setTimeout(() => {
+      if (settled) return;
+      window.removeEventListener('message', onReady);
+      setError('FlowvaCanvas did not become ready. Please try opening it again.');
+    }, 20000);
+    window.addEventListener('message', onReady);
   }
 
   async function sendChat(event) {
@@ -246,8 +280,8 @@ export default function App() {
 
   function applyEditorAction(action) {
     const editor = editorWindowRef.current;
-    if (!editor || editor.closed) {
-      setError('Open FlowvaCanvas first using the video handoff, then try the canvas command again.');
+    if (!editor || editor.closed || !editorReady) {
+      setError('Open FlowvaCanvas using the button above, wait until it is ready, then try again.');
       return;
     }
     if (action.type === 'delete_selected' && !window.confirm('Delete the currently selected object in FlowvaCanvas?')) return;
@@ -417,7 +451,7 @@ export default function App() {
         {assistantNote && <p className="assistant-note" role="status">{assistantNote}</p>}
 
         <section className="delva-chat" aria-label="DELVA creative assistant">
-          <div className="chat-heading"><div><span className="chat-spark"><Sparkles size={15} /></span><div><b>Talk to DELVA</b><small>Creative direction and FlowvaCanvas editing commands</small></div></div><span className="chat-mode">ASSISTANT</span></div>
+          <div className="chat-heading"><div><span className="chat-spark"><Sparkles size={15} /></span><div><b>Talk to DELVA</b><small>Creative direction and FlowvaCanvas editing commands</small></div></div><div className="chat-heading-actions"><button type="button" className="open-canvas-chat" onClick={openCanvasForCommands}>Open FlowvaCanvas</button><span className="chat-mode">{editorReady ? "CANVAS READY" : "ASSISTANT"}</span></div></div>
           <div className="chat-messages" aria-live="polite">
             {chatMessages.length === 0 ? <p className="chat-empty">Tell DELVA what you are imagining, or ask it to add text, replace selected text, delete a selected object, or change the page background in FlowvaCanvas.</p> : chatMessages.map((item, index) => <article className={`chat-message ${item.role}`} key={index}><span>{item.role === 'user' ? 'YOU' : 'DELVA'}</span><p>{item.content}</p>{item.actions?.length > 0 && <div className="chat-actions">{item.actions.map((action, actionIndex) => <button type="button" key={actionIndex} onClick={() => applyEditorAction(action)}>{action.type === 'add_text' ? 'Add text in FlowvaCanvas' : action.type === 'replace_selected_text' ? 'Replace selected text' : action.type === 'delete_selected' ? 'Delete selected object' : 'Change page background'}</button>)}</div>}</article>)}
             {chatBusy && <div className="chat-typing"><i /> DELVA is thinking…</div>}
