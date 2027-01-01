@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Sparkles, ImagePlus, Video, WandSparkles, Upload, ArrowUp, Save, FolderOpen, Trash2 } from 'lucide-react';
 
 const FLOWVA_API = (import.meta.env.VITE_FLOWVA_API_URL || 'https://flowva-backend-ztai.onrender.com/api').replace(/\/+$/, '');
@@ -27,6 +27,10 @@ export default function App() {
   const [assistantNote, setAssistantNote] = useState('');
   const [savedProjects, setSavedProjects] = useState([]);
   const [projectNotice, setProjectNotice] = useState('');
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatInput, setChatInput] = useState('');
+  const [chatBusy, setChatBusy] = useState(false);
+  const editorWindowRef = useRef(null);
 
   useEffect(() => {
     try {
@@ -177,6 +181,7 @@ export default function App() {
       if (event.source !== editorWindow || event.origin !== editorOrigin || event.data?.type !== 'FLOWVA_EDITOR_READY') return;
       window.removeEventListener('message', onEditorReady);
       clearTimeout(timeout);
+      editorWindowRef.current = editorWindow;
       editorWindow.postMessage({
         type: 'FLOWVA_DELVA_LOAD_VIDEO',
         blob: videoBlob,
@@ -207,6 +212,62 @@ export default function App() {
       setError('Your browser blocked the editor window. Allow pop-ups for DELVA and try again.');
     }
   }
+
+  async function sendChat(event) {
+    event?.preventDefault?.();
+    const message = chatInput.trim();
+    if (!message || chatBusy || sessionState !== 'ready') return;
+    const nextMessages = [...chatMessages, { role: 'user', content: message }].slice(-12);
+    setChatMessages(nextMessages);
+    setChatInput('');
+    setChatBusy(true);
+    setError('');
+    try {
+      const response = await fetch(`${FLOWVA_API}/delva/assistant/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({ messages: nextMessages }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || data.error || 'DELVA could not reply.');
+      const result = data.result || data.data?.result || data.data || {};
+      if (typeof result.reply !== 'string') throw new Error('DELVA returned an invalid assistant reply.');
+      setChatMessages([...nextMessages, {
+        role: 'assistant',
+        content: result.reply,
+        actions: Array.isArray(result.actions) ? result.actions : [],
+      }].slice(-12));
+    } catch (err) {
+      setChatMessages([...nextMessages, { role: 'assistant', content: err.message || 'The creative assistant is unavailable.', actions: [] }].slice(-12));
+    } finally {
+      setChatBusy(false);
+    }
+  }
+
+  function applyEditorAction(action) {
+    const editor = editorWindowRef.current;
+    if (!editor || editor.closed) {
+      setError('Open FlowvaCanvas first using the video handoff, then try the canvas command again.');
+      return;
+    }
+    if (action.type === 'delete_selected' && !window.confirm('Delete the currently selected object in FlowvaCanvas?')) return;
+    const commandId = globalThis.crypto?.randomUUID?.() || String(Date.now());
+    const allowed = ['add_text', 'replace_selected_text', 'delete_selected', 'set_background'];
+    if (!allowed.includes(action.type)) return;
+    editor.postMessage({ type: 'FLOWVA_DELVA_COMMAND', commandId, command: action }, new URL(FLOWVA_EDITOR_URL).origin);
+    setProjectNotice('Command sent to FlowvaCanvas. The editor will confirm whether it was applied.');
+  }
+
+  useEffect(() => {
+    function onEditorCommandResult(event) {
+      const editorOrigin = new URL(FLOWVA_EDITOR_URL).origin;
+      if (event.origin !== editorOrigin || event.source !== editorWindowRef.current || event.data?.type !== 'FLOWVA_DELVA_COMMAND_RESULT') return;
+      if (event.data.ok) setProjectNotice(event.data.message || 'FlowvaCanvas applied the DELVA command.');
+      else setError(event.data.message || 'FlowvaCanvas could not apply that command.');
+    }
+    window.addEventListener('message', onEditorCommandResult);
+    return () => window.removeEventListener('message', onEditorCommandResult);
+  }, []);
 
   async function composePrompt() {
     if (prompt.trim().length < 8) {
@@ -354,6 +415,19 @@ export default function App() {
           <span>Turn a simple idea into a detailed video direction.</span>
         </div>
         {assistantNote && <p className="assistant-note" role="status">{assistantNote}</p>}
+
+        <section className="delva-chat" aria-label="DELVA creative assistant">
+          <div className="chat-heading"><div><span className="chat-spark"><Sparkles size={15} /></span><div><b>Talk to DELVA</b><small>Creative direction and FlowvaCanvas editing commands</small></div></div><span className="chat-mode">ASSISTANT</span></div>
+          <div className="chat-messages" aria-live="polite">
+            {chatMessages.length === 0 ? <p className="chat-empty">Tell DELVA what you are imagining, or ask it to add text, replace selected text, delete a selected object, or change the page background in FlowvaCanvas.</p> : chatMessages.map((item, index) => <article className={`chat-message ${item.role}`} key={index}><span>{item.role === 'user' ? 'YOU' : 'DELVA'}</span><p>{item.content}</p>{item.actions?.length > 0 && <div className="chat-actions">{item.actions.map((action, actionIndex) => <button type="button" key={actionIndex} onClick={() => applyEditorAction(action)}>{action.type === 'add_text' ? 'Add text in FlowvaCanvas' : action.type === 'replace_selected_text' ? 'Replace selected text' : action.type === 'delete_selected' ? 'Delete selected object' : 'Change page background'}</button>)}</div>}</article>)}
+            {chatBusy && <div className="chat-typing"><i /> DELVA is thinking…</div>}
+          </div>
+          <form className="chat-compose" onSubmit={sendChat}>
+            <input value={chatInput} onChange={(event) => setChatInput(event.target.value)} maxLength={2000} placeholder="Tell DELVA what you want to create or change…" disabled={chatBusy || sessionState !== 'ready'} />
+            <button type="submit" disabled={chatBusy || !chatInput.trim() || sessionState !== 'ready'} aria-label="Send message"><ArrowUp size={17} /></button>
+          </form>
+          <small className="chat-footnote">Canvas changes are proposed first. You choose when to apply them.</small>
+        </section>
 
         {error && <p className="error" role="alert">{error}</p>}
         <div className="studio-actions">
