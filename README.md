@@ -8,7 +8,7 @@ The browser app is not an independent account or billing system. It is launched 
 
 Set `VITE_FLOWVA_API_URL` to the FlowvaMarket API base (the default is the current Flowva backend URL). Direct visits without a valid Flowva ticket show a Flowva sign-in prompt.
 
-Generation remains disabled on the Flowva backend until credit reservation, charging, failure refunds and usage limits are implemented. A successful frontend build does not mean a GPU engine is deployed.
+FlowvaMarket is the system of record for users, authentication, database, payments, credits and job ownership. DELVA is a private generation/creative-assistance service; FlowvaCanvas is the actual canvas, timeline, layer editor and owner of the editable `.flowva` project format. DELVA hands generated video to FlowvaCanvas as a Blob, where it becomes a native video layer and its prompt/settings metadata is stored with that layer.\n\nThe current studio's saved ideas are browser-local creative drafts, not cloud projects. The canonical editable project is saved from FlowvaCanvas as `.flowva`.\n\nGeneration remains disabled on the Flowva backend until credit reservation, charging, failure refunds and usage limits are implemented. A successful frontend build does not mean a GPU engine is deployed.
 
 ## Phase 1
 - Text-to-Video and Image-to-Video
