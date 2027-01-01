@@ -123,14 +123,14 @@ export default function App() {
   }, [job?.promptId, job?.status, sessionToken]);
 
   useEffect(() => {
-    if (!job?.promptId || ['completed', 'failed'].includes(job.status)) return;
+    if (!job?.promptId || ['completed', 'failed'].includes(job.status) || !sessionToken) return;
     let active = true;
     const poll = async () => {
       try {
-        const response = await fetch(`${API}/api/v1/generations/${encodeURIComponent(job.promptId)}`);
+        const response = await fetch(`${FLOWVA_API}/delva/${encodeURIComponent(job.promptId)}`, { headers: { Authorization: `Bearer ${sessionToken}` } });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Could not check generation status.');
-        if (active) setJob(data);
+        if (active) setJob(data.data || data);
       } catch (err) {
         if (active) setError(`Unable to check generation status: ${err.message}`);
       }
@@ -138,7 +138,7 @@ export default function App() {
     poll();
     const timer = setInterval(poll, 4000);
     return () => { active = false; clearInterval(timer); };
-  }, [job?.promptId, job?.status]);
+  }, [job?.promptId, job?.status, sessionToken]);
 
   function saveProject() {
     if (prompt.trim().length < 8) { setError('Add an idea before saving this project.'); return; }
@@ -169,9 +169,9 @@ export default function App() {
     setError('');
     setAssistantNote('');
     try {
-      const response = await fetch(`${API}/api/v1/assistant/compose`, {
+      const response = await fetch(`${FLOWVA_API}/delva/assistant/compose`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
         body: JSON.stringify({ idea: prompt.trim(), style, duration, aspectRatio, mood, camera }),
       });
       const data = await response.json();
@@ -186,6 +186,10 @@ export default function App() {
   }
 
   async function generate() {
+    if (sessionState !== 'ready' || !sessionToken) {
+      setError('Open DELVA from your signed-in FlowvaMarket account to continue.');
+      return;
+    }
     if (prompt.trim().length < 8) {
       setError('Describe your animation in at least 8 characters.');
       return;
@@ -217,12 +221,12 @@ export default function App() {
       if (mode === 'i2v') body.append('image', image);
 
       const response = await fetch(
-        `${API}/api/v1/generations/${mode === 't2v' ? 'text-to-video' : 'image-to-video'}`,
-        { method: 'POST', body },
+        `${FLOWVA_API}/delva/${mode === 't2v' ? 'text-to-video' : 'image-to-video'}`,
+        { method: 'POST', headers: { Authorization: `Bearer ${sessionToken}` }, body },
       );
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Generation request failed.');
-      setJob(data);
+      setJob(data.data || data);
     } catch (err) {
       setError(err.message || 'Something went wrong. Please try again.');
     } finally {
