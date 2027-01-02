@@ -40,6 +40,7 @@ export default function App() {
   const [chatInput, setChatInput] = useState('');
   const [chatBusy, setChatBusy] = useState(false);
   const [editorReady, setEditorReady] = useState(false);
+  const [activeView, setActiveView] = useState('delva');
   const editorWindowRef = useRef(null);
   const editorFrameRef = useRef(null);
 
@@ -324,6 +325,7 @@ export default function App() {
       },
     }, editorOrigin);
     setProjectNotice('Generated video sent to FlowvaCanvas. It is now available as an editable video layer.');
+    setActiveView('editor');
   }
 
   function openCanvasForCommands() {
@@ -334,8 +336,9 @@ export default function App() {
     }
     editorWindowRef.current = embeddedEditor;
     if (!editorReady) { setError('FlowvaCanvas is still loading. Please wait a moment.'); return; }
+    setActiveView('delva');
     setProjectNotice('FlowvaCanvas is ready. Describe the edit you want DELVA to propose.');
-    document.getElementById('delva-chat-input')?.focus();
+    window.setTimeout(()=>document.getElementById('delva-chat-input')?.focus(),80);
   }
 
   async function sendChat(event) {
@@ -456,11 +459,13 @@ export default function App() {
     function onEditorMessage(event) {
       if (event.origin !== editorOrigin || event.source !== editorFrameRef.current?.contentWindow) return;
       if (event.data?.type === 'FLOWVA_DELVA_EDIT') {
-        document.getElementById('delva-chat-input')?.focus();
+        setActiveView('delva');
+        window.setTimeout(()=>document.getElementById('delva-chat-input')?.focus(),80);
         return;
       }
       if (event.data?.type === 'FLOWVA_DELVA_OPEN') {
-        document.getElementById('prompt')?.focus();
+        setActiveView('delva');
+        window.setTimeout(()=>document.getElementById('prompt')?.focus(),80);
         return;
       }
       if (event.data?.type === 'FLOWVA_EDITOR_READY') {
@@ -556,13 +561,13 @@ export default function App() {
 
   return (
     <main className="flowva-product">
-      <section className="delva-stage">
+      <section className="delva-stage" hidden={activeView !== 'delva'}>
         <aside className="flowva-sidebar">
           <a className="flowva-wordmark" href="https://flowvamarket.com" aria-label="Flowva"><img className="flowva-logo-img" src="https://city-boy1.github.io/flowva-editor/assets/logo.jpg" alt="Flowva logo"/><b>Flowva</b></a>
           <button className="new-project" type="button" onClick={createNewProject}>＋ New Project</button>
           <nav className="side-nav" aria-label="Flowva navigation">
-            {['Home','Projects','Studio','Templates','Assets','Brand Kit','History','Settings'].map((item, index) => <a key={item} href={['https://flowvamarket.com/','https://flowvamarket.com/dashboard.html','https://city-boy1.github.io/flowva-editor/editor.html?workspace_id=video&preset_id=video&embed=1','https://flowvamarket.com/marketplace.html','https://flowvamarket.com/dashboard.html','https://flowvamarket.com/dashboard.html','https://flowvamarket.com/dashboard.html','https://flowvamarket.com/dashboard.html'][index]} className={item === 'Studio' ? 'selected' : ''}><span>{['⌂','▱','✣','▦','▧','♧','◷','⚙'][index]}</span>{item}</a>)}
-            <a className="selected delva-nav" href="#delva-chat"><span>✦</span>DELVA AI <small>Beta</small></a>
+            {['Home','Projects','Studio','Templates','Assets','Brand Kit','History','Settings'].map((item, index) => <a key={item} href={index===2?'#editor':['https://flowvamarket.com/','https://flowvamarket.com/dashboard.html','','https://flowvamarket.com/marketplace.html','https://flowvamarket.com/dashboard.html','https://flowvamarket.com/dashboard.html','https://flowvamarket.com/dashboard.html','https://flowvamarket.com/dashboard.html'][index]} onClick={index===2?(event)=>{event.preventDefault();setActiveView('editor');}:undefined} className={index===2&&activeView==='editor'?'selected':''}><span>{['⌂','▱','✣','▦','▧','♧','◷','⚙'][index]}</span>{item}</a>)}
+            <a className={`delva-nav ${activeView==='delva'?'selected':''}`} href="#delva-chat" onClick={event=>{event.preventDefault();setActiveView('delva');}}><span>✦</span>DELVA AI <small>Beta</small></a>
           </nav>
           <div className="sidebar-section-label">RECENT CHATS</div>
           <div className="recent-list">
@@ -612,7 +617,7 @@ export default function App() {
         </aside>
       </section>
 
-      <section className="editor-stage">
+      <section className="editor-stage" hidden={activeView !== 'editor'}>
         <div className="editor-stage-heading"><div className="step-number">2</div><div><b>FlowvaCanvas Editor — DELVA AI Inside</b><small>Whiteboard Animation · Timeline &amp; Properties</small></div><span>{editorReady?'EDITOR CONNECTED':'LOADING EDITOR'}</span><button type="button" onClick={openCanvasForCommands}>Ask DELVA to edit</button></div>
         <iframe ref={editorFrameRef} title="FlowvaCanvas video editor" src={FLOWVA_EDITOR_URL} onLoad={()=>{const target=editorFrameRef.current?.contentWindow;if(target)editorWindowRef.current=target;}} allow="clipboard-read; clipboard-write; fullscreen" />
       </section>
