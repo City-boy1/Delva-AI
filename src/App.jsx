@@ -335,6 +335,7 @@ export default function App() {
     editorWindowRef.current = embeddedEditor;
     if (!editorReady) { setError('FlowvaCanvas is still loading. Please wait a moment.'); return; }
     setProjectNotice('FlowvaCanvas is ready. Describe the edit you want DELVA to propose.');
+    document.getElementById('delva-chat-input')?.focus();
   }
 
   async function sendChat(event) {
