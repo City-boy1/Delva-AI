@@ -261,7 +261,8 @@ export default function App() {
       if (event.data?.type === 'FLOWVA_DELVA_OPEN') {
         document.getElementById('prompt')?.focus();
         return;
-      }\n      if (event.data?.type === 'FLOWVA_EDITOR_READY') {
+      }
+      if (event.data?.type === 'FLOWVA_EDITOR_READY') {
         editorWindowRef.current = event.source;
         setEditorReady(true);
         return;
