@@ -33,6 +33,9 @@ export default function App() {
   const [recentProjects, setRecentProjects] = useState([]);
   const [credits, setCredits] = useState(null);
   const [creditsLoading, setCreditsLoading] = useState(false);
+  const [creditPacks, setCreditPacks] = useState([]);
+  const [creditModalOpen, setCreditModalOpen] = useState(false);
+  const [creditCheckoutBusy, setCreditCheckoutBusy] = useState(false);
   const [accountUser, setAccountUser] = useState(null);
   const [chatInput, setChatInput] = useState('');
   const [chatBusy, setChatBusy] = useState(false);
@@ -109,6 +112,41 @@ export default function App() {
     finally { setCreditsLoading(false); }
   }
 
+  async function refreshCreditPacks() {
+    if (!sessionToken) return;
+    try {
+      const response = await fetch(`${FLOWVA_API}/delva/workspace/credits/packs`, { headers: { Authorization: `Bearer ${sessionToken}` } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || data.error || 'Could not load credit packs.');
+      setCreditPacks(data.data?.packs || []);
+    } catch (err) { setError(err.message || 'Could not load credit packs.'); }
+  }
+
+  async function startCreditCheckout(packId) {
+    if (!sessionToken || creditCheckoutBusy) return;
+    const paymentWindow = window.open('about:blank', '_blank');
+    setCreditCheckoutBusy(true);
+    setError('');
+    try {
+      const pack = creditPacks.find(item => item.id === packId);
+      if (!pack) throw new Error('This credit pack is no longer available.');
+      const response = await fetch(`${FLOWVA_API}/delva/workspace/credits/checkout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({ packId, currency: pack.currency }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.data?.authorizationUrl) throw new Error(data.message || data.error || 'Could not start credit checkout.');
+      setCreditModalOpen(false);
+      setProjectNotice('Complete payment in the new tab. Return here after confirmation to refresh your wallet.');
+      if (paymentWindow) paymentWindow.location.href = data.data.authorizationUrl;
+      else window.location.assign(data.data.authorizationUrl);
+    } catch (err) {
+      if (paymentWindow && !paymentWindow.closed) paymentWindow.close();
+      setError(err.message || 'Could not start credit checkout.');
+    } finally { setCreditCheckoutBusy(false); }
+  }
+
   async function refreshRecentChats() {
     if (!sessionToken) return;
     try {
@@ -162,6 +200,7 @@ export default function App() {
   useEffect(() => {
     if (!sessionToken) return;
     refreshCredits();
+    refreshCreditPacks();
     refreshRecentChats();
     refreshProjects();
     fetch(`${FLOWVA_API}/delva/workspace/me`, { headers: { Authorization: `Bearer ${sessionToken}` } })
@@ -517,7 +556,7 @@ export default function App() {
           <div className="recent-list">
             {recentChats.length ? recentChats.slice(0,4).map(item=><button type="button" key={item.id} className={chatId===item.id?'active-chat':''} onClick={()=>openRecentChat(item.id)}><span>▤</span>{item.title}</button>) : <p>{sessionState==='ready'?'Your saved conversations will appear here.':'Sign in to load your chats.'}</p>}
           </div>
-          <div className="credit-card"><b>Credits</b><strong>{creditsLoading?'Loading balance…':credits? `${credits.balance} credits available`:'Credit balance unavailable'}</strong><small>Generation cost: 10 credits per current Wan 2.2 clip.</small><button type="button" disabled>Buy credits</button></div>
+          <div className="credit-card"><b>Credits</b><strong>{creditsLoading?'Loading balance…':credits? `${credits.balance} credits available`:'Credit balance unavailable'}</strong><small>Generation cost: 10 credits per current Wan 2.2 clip.</small><button type="button" disabled={!creditPacks.length} onClick={()=>setCreditModalOpen(true)}>{creditPacks.length ? 'Buy credits' : 'Packs not configured'}</button></div>
           <div className="account-card">{accountUser?.avatarUrl?<img className="avatar" src={accountUser.avatarUrl} alt=""/>:<span className="avatar">{accountUser?.name?.slice(0,1)?.toUpperCase()||'F'}</span>}<div><b>{accountUser?.name||'Flowva account'}</b><small>{accountUser?.role|| (sessionState === 'ready' ? 'Connected' : 'Sign-in required')}</small></div></div>
         </aside>
 
@@ -565,6 +604,7 @@ export default function App() {
         <div className="editor-stage-heading"><div className="step-number">2</div><div><b>FlowvaCanvas Editor — DELVA AI Inside</b><small>Whiteboard Animation · Timeline &amp; Properties</small></div><span>{editorReady?'EDITOR CONNECTED':'LOADING EDITOR'}</span><button type="button" onClick={openCanvasForCommands}>Ask DELVA to edit</button></div>
         <iframe ref={editorFrameRef} title="FlowvaCanvas video editor" src={FLOWVA_EDITOR_URL} onLoad={()=>{const target=editorFrameRef.current?.contentWindow;if(target)editorWindowRef.current=target;}} allow="clipboard-read; clipboard-write; fullscreen" />
       </section>
+      {creditModalOpen&&<div className="credit-modal-backdrop" role="presentation" onClick={event=>{if(event.target===event.currentTarget)setCreditModalOpen(false);}}><section className="credit-modal" role="dialog" aria-modal="true" aria-labelledby="credit-modal-title"><header><div><h2 id="credit-modal-title">Buy DELVA credits</h2><p>Secure checkout through Flowva's configured payment provider.</p></div><button type="button" onClick={()=>setCreditModalOpen(false)} aria-label="Close">×</button></header>{creditPacks.length?creditPacks.map(pack=><div className="credit-pack" key={pack.id}><div><b>{pack.credits} credits</b><small>{pack.currency} {Number(pack.amount).toFixed(2)}</small></div><button type="button" disabled={creditCheckoutBusy} onClick={()=>startCreditCheckout(pack.id)}>{creditCheckoutBusy?'Opening…':'Continue'}</button></div>):<p className="credit-empty">Credit packs have not been configured by Flowva yet.</p>}</section></div>}
     </main>
   );
 }
