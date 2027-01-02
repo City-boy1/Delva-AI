@@ -42,3 +42,9 @@ h1,h2,h3,.flowva-wordmark b,.editor-stage-heading b{font-family:'Outfit','Plus J
 .editor-stage-heading{display:none!important}
 .editor-stage iframe{display:block;width:100%;height:100%;min-height:0;border:0;background:#f8fafc}
 .delva-stage{height:100%;max-height:100%;min-height:0;overflow:hidden}
+
+/* Lucide line icons keep the navigation consistent with the reference UI. */
+.side-nav a .nav-icon{width:16px;height:16px;flex:0 0 16px;display:inline-flex;align-items:center;justify-content:center;color:#52657e}
+.side-nav a.selected .nav-icon{color:#4f46e5}
+.side-nav a .nav-icon svg{display:block}
+.chat-compose .attach-button svg{display:block;margin:auto}
