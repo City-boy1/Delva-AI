@@ -283,3 +283,13 @@ h1,h2,h3,.flowva-wordmark b,.editor-stage-heading b{font-family:'Outfit','Plus J
   .script-scene{grid-template-columns:58px minmax(0,1fr)}
   .style-grid button{flex-basis:102px;width:102px}
 }
+
+@media(max-width:767px){
+  .image-upload-preview{display:block;width:min(100%,280px);max-height:190px;object-fit:contain;border:1px solid #e2e8f0;border-radius:9px;background:#f8fafc;margin-top:8px}
+  .mobile-buy-credits{width:100%;min-height:46px;margin:6px 0 2px;border:1px solid #f59e0b;border-radius:10px;background:#fffbeb;color:#92400e;font-size:12px;font-weight:750}
+  .credit-modal-backdrop{align-items:end;padding:0;background:#0f172a66}
+  .credit-modal{width:100%;max-width:none;border-radius:18px 18px 0 0;padding:20px 16px calc(18px + env(safe-area-inset-bottom,0px));border-bottom:0}
+  .credit-modal header>button{width:44px;height:44px}
+  .credit-pack{min-height:62px}
+  .credit-pack button{min-height:44px;padding:0 14px;font-size:11px}
+}
