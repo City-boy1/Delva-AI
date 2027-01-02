@@ -11,6 +11,7 @@ export default function App() {
   const [style, setStyle] = useState('Whiteboard');
   const [prompt, setPrompt] = useState('');
   const [image, setImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState('');
   const [job, setJob] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -43,6 +44,13 @@ export default function App() {
   const [activeView, setActiveView] = useState('delva');
   const editorWindowRef = useRef(null);
   const editorFrameRef = useRef(null);
+
+  useEffect(() => {
+    if (!image) { setImagePreview(''); return; }
+    const previewUrl = URL.createObjectURL(image);
+    setImagePreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [image]);
 
   useEffect(() => {
     try {
@@ -617,14 +625,14 @@ export default function App() {
           <div className="mode-switch"><button type="button" className={mode==='t2v'?'active':''} onClick={()=>setMode('t2v')}>✣ Text-to-Video</button><button type="button" className={mode==='i2v'?'active':''} onClick={()=>setMode('i2v')}>▧ Image-to-Video</button></div>
           <label className="field">STYLE <button type="button" className="view-all" onClick={()=>setStyle('Whiteboard')}>View all</button></label>
           <div className="style-grid">{styles.map((item,index)=>{const Icon=[PenTool,Shapes,Cuboid,PanelsTopLeft,Orbit][index];return <button key={item} type="button" className={style===item?'chosen':''} onClick={()=>setStyle(item)}><span className={`style-art style-${index}`}><Icon size={30} strokeWidth={1.5}/></span><b>{item}</b>{item==='4D-style'&&<small>New</small>}{style===item&&<i><Check size={10}/></i>}</button>;})}</div>
-          {mode==='i2v'&&<label className="image-upload"><input type="file" accept="image/png,image/jpeg,image/webp" onChange={event=>setImage(event.target.files?.[0]||null)}/><b>{image?image.name:'＋ Upload starting image'}</b><small>PNG, JPG or WebP · up to 15MB</small></label>}
+          {mode==='i2v'&&<label className="image-upload"><input type="file" accept="image/png,image/jpeg,image/webp" capture="environment" onChange={event=>setImage(event.target.files?.[0]||null)}/><b>{image?image.name:'＋ Upload starting image'}</b><small>PNG, JPG or WebP · up to 15MB · Camera, gallery or files</small>{imagePreview&&<img className="image-upload-preview" src={imagePreview} alt="Selected starting frame preview"/>}</label>}
           <small className="style-note">4D-Style uses a 3D look with moving camera; it is not literal 4D.</small><div className="prompt-heading"><label className="field" htmlFor="prompt">PROMPT</label><button type="button" onClick={composePrompt} disabled={assistantBusy||busy||sessionState!=='ready'}>✣ {assistantBusy?'Enhancing…':'Enhance'}</button></div>
           <textarea id="prompt" maxLength={500} rows={5} value={prompt} onChange={event=>setPrompt(event.target.value)} placeholder="Describe the scene, subject, movement and atmosphere…"/>
           <div className="prompt-count">{prompt.length}/500</div>
           <div className="creation-settings"><label>DURATION<select value={duration} onChange={event=>setDuration(event.target.value)}><option>5 seconds</option><option>10 seconds</option><option>15 seconds</option><option value="45 seconds" disabled>45 seconds — multi-scene pipeline pending</option></select></label><label>ASPECT RATIO<select value={aspectRatio} onChange={event=>setAspectRatio(event.target.value)}><option>16:9</option><option>9:16</option><option>1:1</option></select></label></div>
           <div className="settings-extra"><label>MOOD<input value={mood} maxLength={80} onChange={event=>setMood(event.target.value)}/></label><label>CAMERA<input value={camera} maxLength={120} onChange={event=>setCamera(event.target.value)}/></label></div>
           <button className="generate" disabled={busy||sessionState!=='ready'||(mode==='i2v'&&!image)||!credits||credits.balance<10||!credits.generationEnabled} onClick={generate}><span>✦</span>{busy?'Submitting…':!credits?.generationEnabled?'Generation unavailable':credits?.balance<10?'Insufficient credits':'Generate Video'}<small>10 credits</small></button>
-          {mode==='i2v'&&!image&&<small className="upload-required">Upload an image to continue.</small>}
+          {mode==='i2v'&&!image&&<small className="upload-required">Upload an image to continue.</small>}{credits&&credits.balance<10&&<button type="button" className="mobile-buy-credits" onClick={()=>setCreditModalOpen(true)}>Buy credits to continue</button>}
           <p className="render-note">Wan 2.2 · Flowva generation engine · No third-party video provider{credits&&!credits.generationEnabled?' · Awaiting billing and GPU activation':''}</p>
           {job&&<div className="job" aria-live="polite"><b>Generation {job.status||'submitted'}</b><code>{job.promptId}</code><small>{job.status==='failed'?(job.message||'Generation failed. Check engine logs.'):job.status==='completed'?'Your DELVA video is ready.':job.status==='queued'?(job.queuePosition?`You are number ${job.queuePosition} in the queue. Estimated ${job.estimatedMinutes||'a few'} minutes.`:'Your request is waiting for the GPU.'):'DELVA is processing your request.'}</small>{job.status==='completed'&&videoObjectUrl&&<><video controls playsInline src={videoObjectUrl}/><button type="button" className="open-editor" onClick={openInFlowvaCanvas}>Add generated video to FlowvaCanvas</button></>}</div>}
         </aside>
