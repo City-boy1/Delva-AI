@@ -32,6 +32,7 @@ export default function App() {
   const [chatBusy, setChatBusy] = useState(false);
   const [editorReady, setEditorReady] = useState(false);
   const editorWindowRef = useRef(null);
+  const editorFrameRef = useRef(null);
 
   useEffect(() => {
     try {
@@ -176,6 +177,8 @@ export default function App() {
   }
   function openInFlowvaCanvas() {
     if (!videoBlob) return;
+    const embeddedEditor = editorFrameRef.current?.contentWindow;
+    if (embeddedEditor) editorWindowRef.current = embeddedEditor;
     const editorOrigin = new URL(FLOWVA_EDITOR_URL).origin;
     const sendVideo = (target) => {
       target.postMessage({
@@ -219,35 +222,14 @@ export default function App() {
   }
 
   function openCanvasForCommands() {
-    const existing = editorWindowRef.current;
-    if (existing && !existing.closed && editorReady) {
-      existing.focus();
-      setProjectNotice('FlowvaCanvas is open. You can now apply DELVA editing proposals.');
+    const embeddedEditor = editorFrameRef.current?.contentWindow;
+    if (!embeddedEditor) {
+      setError('FlowvaCanvas is still loading. Please wait a moment.');
       return;
     }
-    const editorOrigin = new URL(FLOWVA_EDITOR_URL).origin;
-    const editorWindow = window.open(FLOWVA_EDITOR_URL, '_blank');
-    if (!editorWindow) {
-      setError('Your browser blocked the editor window. Allow pop-ups for DELVA and try again.');
-      return;
-    }
-    editorWindowRef.current = editorWindow;
-    setEditorReady(false);
-    let settled = false;
-    const onReady = (event) => {
-      if (event.source !== editorWindow || event.origin !== editorOrigin || event.data?.type !== 'FLOWVA_EDITOR_READY') return;
-      settled = true;
-      window.removeEventListener('message', onReady);
-      clearTimeout(timeout);
-      setEditorReady(true);
-      setProjectNotice('FlowvaCanvas is ready. DELVA can now propose edits to the open canvas.');
-    };
-    const timeout = setTimeout(() => {
-      if (settled) return;
-      window.removeEventListener('message', onReady);
-      setError('FlowvaCanvas did not become ready. Please try opening it again.');
-    }, 20000);
-    window.addEventListener('message', onReady);
+    editorWindowRef.current = embeddedEditor;
+    setEditorReady(true);
+    setProjectNotice('FlowvaCanvas is ready. Describe the edit you want DELVA to propose.');
   }
 
   async function sendChat(event) {
@@ -296,14 +278,21 @@ export default function App() {
   }
 
   useEffect(() => {
-    function onEditorCommandResult(event) {
-      const editorOrigin = new URL(FLOWVA_EDITOR_URL).origin;
-      if (event.origin !== editorOrigin || event.source !== editorWindowRef.current || event.data?.type !== 'FLOWVA_DELVA_COMMAND_RESULT') return;
-      if (event.data.ok) setProjectNotice(event.data.message || 'FlowvaCanvas applied the DELVA command.');
-      else setError(event.data.message || 'FlowvaCanvas could not apply that command.');
+    const editorOrigin = new URL(FLOWVA_EDITOR_URL).origin;
+    function onEditorMessage(event) {
+      if (event.origin !== editorOrigin || event.source !== editorFrameRef.current?.contentWindow) return;
+      if (event.data?.type === 'FLOWVA_EDITOR_READY') {
+        editorWindowRef.current = event.source;
+        setEditorReady(true);
+        return;
+      }
+      if (event.data?.type === 'FLOWVA_DELVA_COMMAND_RESULT') {
+        if (event.data.ok) setProjectNotice(event.data.message || 'FlowvaCanvas applied the DELVA command.');
+        else setError(event.data.message || 'FlowvaCanvas could not apply that command.');
+      }
     }
-    window.addEventListener('message', onEditorCommandResult);
-    return () => window.removeEventListener('message', onEditorCommandResult);
+    window.addEventListener('message', onEditorMessage);
+    return () => window.removeEventListener('message', onEditorMessage);
   }, []);
 
   async function composePrompt() {
@@ -383,117 +372,67 @@ export default function App() {
   }
 
   return (
-    <main className="shell">
-      <header>
-        <a className="brand"><span><Sparkles size={19} /></span> DELVA <b>AI</b></a>
-        <small>BY FLOWVAMARKET</small>
-        <span className={`engine-status ${engineStatus}`}><i />{sessionState !== 'ready' ? 'FLOWVA SIGN-IN REQUIRED' : engineStatus === 'online' ? 'ENGINE CONNECTED' : engineStatus === 'offline' ? 'GPU NOT CONNECTED' : 'CHECKING ENGINE'}</span>
-      </header>
-
-      <section className="hero">
-        <label>✦ YOUR CREATIVE AI STUDIO</label>
-        <h1>Imagine it.<br /><em>Bring it to life.</em></h1>
-        <p>Shape your ideas and turn them into animation with DELVA.</p>
-        {sessionState !== 'ready' && <div className="session-notice" role="status"><b>Continue with your FlowvaMarket account</b><span>Sign in or create your FlowvaMarket account, then open DELVA from there to securely connect your workspace.</span><a href={FLOWVA_LOGIN_URL}>Sign in to FlowvaMarket</a>{sessionState === 'checking' && <small>Checking your sign-in link…</small>}</div>}
-      </section>
-
-      <section className="studio">
-        <h2>Animation studio</h2>
-        <p className="muted">Choose how you want to create.</p>
-        <nav>
-          <button className={mode === 't2v' ? 'active' : ''} onClick={() => setMode('t2v')}><Video size={16} /> Text to Video</button>
-          <button className={mode === 'i2v' ? 'active' : ''} onClick={() => setMode('i2v')}><ImagePlus size={16} /> Image to Video</button>
-        </nav>
-
-        <label className="field">ANIMATION STYLE</label>
-        <div className="styles">
-          {styles.map((item) => (
-            <button key={item} className={style === item ? 'chosen' : ''} onClick={() => setStyle(item)}>{item}</button>
-          ))}
-        </div>
-
-        {mode === 'i2v' && (
-          <label className="upload">
-            <Upload />
-            <b>{image ? image.name : 'Upload your starting image'}</b>
-            <small>PNG, JPG or WebP · up to 15MB</small>
-            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => setImage(event.target.files?.[0] || null)} />
-          </label>
-        )}
-
-        <div className="creation-settings">
-          <label>VIDEO LENGTH
-            <select value={duration} onChange={(event) => setDuration(event.target.value)}>
-              <option>5 seconds</option><option>10 seconds</option><option>15 seconds</option>
-            </select>
-          </label>
-          <label>ASPECT RATIO
-            <select value={aspectRatio} onChange={(event) => setAspectRatio(event.target.value)}>
-              <option>16:9</option><option>9:16</option><option>1:1</option>
-            </select>
-          </label>
-        </div>
-        <div className="creation-settings">
-          <label>MOOD
-            <input value={mood} maxLength={80} onChange={(event) => setMood(event.target.value)} />
-          </label>
-          <label>CAMERA MOVEMENT
-            <input value={camera} maxLength={120} onChange={(event) => setCamera(event.target.value)} />
-          </label>
-        </div>
-
-        <label className="field" htmlFor="prompt">YOUR IDEA</label>
-        <textarea id="prompt" maxLength={5000} rows={5} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Describe the scene, character, movement, camera and atmosphere..." />
-        <div className="foot"><span>DELVA · WAN 2.2 ENGINE</span><span>{prompt.length}/5000</span></div>
-        <div className="assistant-row">
-          <button type="button" className="assist" onClick={composePrompt} disabled={assistantBusy || busy || sessionState !== 'ready'}>
-            <Sparkles size={16} /> {assistantBusy ? 'Shaping your idea...' : 'Help me build this prompt'}
-          </button>
-          <span>Turn a simple idea into a detailed video direction.</span>
-        </div>
-        {assistantNote && <p className="assistant-note" role="status">{assistantNote}</p>}
-
-        <section className="delva-chat" aria-label="DELVA creative assistant">
-          <div className="chat-heading"><div><span className="chat-spark"><Sparkles size={15} /></span><div><b>Talk to DELVA</b><small>Creative direction and FlowvaCanvas editing commands</small></div></div><div className="chat-heading-actions"><button type="button" className="open-canvas-chat" onClick={openCanvasForCommands}>Open FlowvaCanvas</button><span className="chat-mode">{editorReady ? "CANVAS READY" : "ASSISTANT"}</span></div></div>
-          <div className="chat-messages" aria-live="polite">
-            {chatMessages.length === 0 ? <p className="chat-empty">Tell DELVA what you are imagining, or ask it to add text, replace selected text, delete a selected object, or change the page background in FlowvaCanvas.</p> : chatMessages.map((item, index) => <article className={`chat-message ${item.role}`} key={index}><span>{item.role === 'user' ? 'YOU' : 'DELVA'}</span><p>{item.content}</p>{item.actions?.length > 0 && <div className="chat-actions">{item.actions.map((action, actionIndex) => <button type="button" key={actionIndex} onClick={() => applyEditorAction(action)}>{action.type === 'add_text' ? 'Add text in FlowvaCanvas' : action.type === 'replace_selected_text' ? 'Replace selected text' : action.type === 'delete_selected' ? 'Delete selected object' : 'Change page background'}</button>)}</div>}</article>)}
-            {chatBusy && <div className="chat-typing"><i /> DELVA is thinking…</div>}
+    <main className="flowva-product">
+      <section className="delva-stage">
+        <aside className="flowva-sidebar">
+          <a className="flowva-wordmark" href="https://flowvamarket.com" aria-label="Flowva"><span className="flowva-mark">F</span><b>Flowva</b></a>
+          <button className="new-project" type="button" onClick={() => { setPrompt(''); setChatMessages([]); setJob(null); setError(''); }}>＋ New Project</button>
+          <nav className="side-nav" aria-label="Flowva navigation">
+            {['Home','Projects','Studio','Templates','Assets','Brand Kit','History','Settings'].map((item, index) => <a key={item} href={item === 'Home' ? 'https://flowvamarket.com' : undefined} className={item === 'Studio' ? 'selected' : ''}><span>{['⌂','▱','✣','▦','▧','♧','◷','⚙'][index]}</span>{item}</a>)}
+            <a className="selected delva-nav" href="#delva-chat"><span>✦</span>DELVA AI <small>Beta</small></a>
+          </nav>
+          <div className="sidebar-section-label">RECENT CHATS</div>
+          <div className="recent-list">
+            {chatMessages.length ? <button type="button" onClick={() => document.getElementById('delva-chat-input')?.focus()}><span>▤</span>{chatMessages.find(m=>m.role==='user')?.content?.slice(0,25) || 'Current chat'}…</button> : <p>Your recent conversations will appear here when chat history is connected.</p>}
           </div>
-          <form className="chat-compose" onSubmit={sendChat}>
-            <input value={chatInput} onChange={(event) => setChatInput(event.target.value)} maxLength={2000} placeholder="Tell DELVA what you want to create or change…" disabled={chatBusy || sessionState !== 'ready'} />
-            <button type="submit" disabled={chatBusy || !chatInput.trim() || sessionState !== 'ready'} aria-label="Send message"><ArrowUp size={17} /></button>
-          </form>
-          <small className="chat-footnote">Canvas changes are proposed first. You choose when to apply them.</small>
+          <div className="credit-card"><b>Credits</b><strong>Wallet connection pending</strong><small>Balance is loaded from Flowva billing when available.</small><button type="button" onClick={() => setError('Credit purchases are managed by your Flowva account.')}>View wallet</button></div>
+          <div className="account-card"><span className="avatar">F</span><div><b>Flowva account</b><small>{sessionState === 'ready' ? 'Connected' : 'Sign-in required'}</small></div></div>
+        </aside>
+
+        <section className="delva-chat-column">
+          <header className="delva-topbar">
+            <div className="step-number">1</div><div><h1>DELVA AI — Chat + Production Panel</h1><p>Flowva · Text-to-Video Studio</p></div>
+            <span className={`engine-status ${engineStatus}`}><i />{sessionState !== 'ready' ? 'SIGN IN REQUIRED' : engineStatus === 'online' ? 'ENGINE CONNECTED' : engineStatus === 'offline' ? 'GPU NOT CONNECTED' : 'CHECKING ENGINE'}</span>
+          </header>
+          <div className="chat-workspace" id="delva-chat">
+            <div className="chat-transcript" aria-live="polite">
+              {chatMessages.length === 0 ? <div className="chat-welcome"><span className="assistant-avatar">✦</span><div><b>DELVA AI</b><p>Tell me what you want to create. I can help shape your video idea, improve a prompt, and propose supported edits to the open FlowvaCanvas project.</p></div></div> : chatMessages.map((item,index)=><article className={`message-row ${item.role}`} key={index}><span className={item.role==='assistant'?'assistant-avatar':'user-avatar'}>{item.role==='assistant'?'✦':'You'}</span><div className="message-bubble"><small>{item.role==='assistant'?'DELVA AI':'YOU'}</small><p>{item.content}</p>{item.actions?.length>0&&<div className="chat-actions">{item.actions.map((action,actionIndex)=><button type="button" key={actionIndex} onClick={()=>applyEditorAction(action)}>{action.type==='add_text'?'Add text':action.type==='replace_selected_text'?'Replace selected text':action.type==='delete_selected'?'Delete selected object':'Change background'}</button>)}</div>}</div></article>)}
+              {chatBusy&&<div className="chat-typing"><i/> DELVA is thinking…</div>}
+              {error&&<p className="inline-error" role="alert">{error}</p>}
+            </div>
+            <div className="chat-shortcuts"><button type="button" onClick={()=>setChatInput('Make this idea more energetic and engaging.')}>✦ Make it more energetic</button><button type="button" onClick={()=>setChatInput('Add voiceover notes to this video idea.')}>♬ Add voiceover notes</button><button type="button" onClick={()=>setChatInput('Shorten this video concept to 15 seconds.')}>◷ Shorten to 15s</button></div>
+            <form className="chat-compose" onSubmit={sendChat}>
+              <input id="delva-chat-input" value={chatInput} onChange={event=>setChatInput(event.target.value)} maxLength={2000} placeholder="Ask DELVA anything… or try “Write a script for a product launch”" disabled={chatBusy||sessionState!=='ready'}/>
+              <button type="button" className="attach-button" aria-label="Attach file" onClick={()=>setError('File attachments are not enabled for chat yet.')}>＋</button>
+              <button type="submit" disabled={chatBusy||!chatInput.trim()||sessionState!=='ready'} aria-label="Send message">↑</button>
+            </form>
+            <small className="disclaimer">DELVA can make mistakes. Review generated scripts before publishing.</small>
+          </div>
         </section>
 
-        {error && <p className="error" role="alert">{error}</p>}
-        <div className="studio-actions">
-          <button type="button" className="save-project" onClick={saveProject}><Save size={16} /> Save idea</button>
-          <button className="generate" disabled={busy || sessionState !== "ready"} onClick={generate}>
-            <WandSparkles size={18} />{busy ? 'Submitting...' : 'Generate with DELVA'}<ArrowUp size={17} />
-          </button>
-        </div>
+        <aside className="production-panel">
+          <div className="panel-tabs"><span>PRODUCTION</span><span className="panel-beta">DELVA AI</span></div>
+          <label className="field">MODE</label>
+          <div className="mode-switch"><button type="button" className={mode==='t2v'?'active':''} onClick={()=>setMode('t2v')}>✣ Text-to-Video</button><button type="button" className={mode==='i2v'?'active':''} onClick={()=>setMode('i2v')}>▧ Image-to-Video</button></div>
+          <label className="field">STYLE <button type="button" className="view-all" onClick={()=>setStyle('Whiteboard')}>View all</button></label>
+          <div className="style-grid">{styles.map((item,index)=><button key={item} type="button" className={style===item?'chosen':''} onClick={()=>setStyle(item)}><span className={`style-art style-${index}`}>{['✎','◈','⬡','▤','✧'][index]}</span><b>{item}</b>{item==='4D-style'&&<small>New</small>}{style===item&&<i>✓</i>}</button>)}</div>
+          {mode==='i2v'&&<label className="image-upload"><input type="file" accept="image/png,image/jpeg,image/webp" onChange={event=>setImage(event.target.files?.[0]||null)}/><b>{image?image.name:'＋ Upload starting image'}</b><small>PNG, JPG or WebP · up to 15MB</small></label>}
+          <div className="prompt-heading"><label className="field" htmlFor="prompt">PROMPT</label><button type="button" onClick={composePrompt} disabled={assistantBusy||busy||sessionState!=='ready'}>✣ {assistantBusy?'Enhancing…':'Enhance'}</button></div>
+          <textarea id="prompt" maxLength={5000} rows={5} value={prompt} onChange={event=>setPrompt(event.target.value)} placeholder="Describe the scene, subject, movement and atmosphere…"/>
+          <div className="prompt-count">{prompt.length}/5000</div>
+          <div className="creation-settings"><label>DURATION<select value={duration} onChange={event=>setDuration(event.target.value)}><option>5 seconds</option><option>10 seconds</option><option>15 seconds</option></select></label><label>ASPECT RATIO<select value={aspectRatio} onChange={event=>setAspectRatio(event.target.value)}><option>16:9</option><option>9:16</option><option>1:1</option></select></label></div>
+          <div className="settings-extra"><label>MOOD<input value={mood} maxLength={80} onChange={event=>setMood(event.target.value)}/></label><label>CAMERA<input value={camera} maxLength={120} onChange={event=>setCamera(event.target.value)}/></label></div>
+          <button className="generate" disabled={busy||sessionState!=='ready'||(mode==='i2v'&&!image)} onClick={generate}><span>✦</span>{busy?'Submitting…':'Generate Video'}<small>Generation credits</small></button>
+          {mode==='i2v'&&!image&&<small className="upload-required">Upload an image to continue.</small>}
+          <p className="render-note">Wan 2.2 · Flowva generation engine · No third-party video provider</p>
+          {job&&<div className="job" aria-live="polite"><b>Generation {job.status||'submitted'}</b><code>{job.promptId}</code><small>{job.status==='failed'?(job.message||'Generation failed. Check engine logs.'):job.status==='completed'?'Your DELVA video is ready.':job.status==='queued'?'Your request is waiting for the GPU.':'DELVA is processing your request.'}</small>{job.status==='completed'&&videoObjectUrl&&<><video controls playsInline src={videoObjectUrl}/><button type="button" className="open-editor" onClick={openInFlowvaCanvas}>Add generated video to FlowvaCanvas</button></>}</div>}
+        </aside>
+      </section>
 
-        {job && (
-          <div className="job" aria-live="polite">
-            <b>Generation {job.status || 'submitted'}</b>
-            <code>{job.promptId}</code>
-            {job.status === 'completed' && videoObjectUrl && <><video controls playsInline src={videoObjectUrl} /><button type="button" className="open-editor" onClick={openInFlowvaCanvas}>Open in FlowvaCanvas</button></>}
-            <small>
-              {job.status === 'failed' ? (job.message || 'Generation failed. Check the engine logs.') :
-                job.status === 'completed' ? 'Your DELVA video is ready.' :
-                  job.status === 'queued' ? 'Your request is waiting for the GPU.' :
-                    'DELVA is processing your request.'}
-            </small>
-          </div>
-        )}
+      <section className="editor-stage">
+        <div className="editor-stage-heading"><div className="step-number">2</div><div><b>FlowvaCanvas Editor — DELVA AI Inside</b><small>Whiteboard Animation · Timeline &amp; Properties</small></div><span>{editorReady?'EDITOR CONNECTED':'LOADING EDITOR'}</span><button type="button" onClick={openCanvasForCommands}>Ask DELVA to edit</button></div>
+        <iframe ref={editorFrameRef} title="FlowvaCanvas video editor" src={FLOWVA_EDITOR_URL} onLoad={()=>{const target=editorFrameRef.current?.contentWindow;if(target)editorWindowRef.current=target;}} allow="clipboard-read; clipboard-write; fullscreen" />
       </section>
-      <section className="projects">
-        <div className="projects-heading"><div><h2>Your saved ideas</h2><p>Creative drafts on this device · up to 30 ideas</p></div><span>{savedProjects.length} saved</span></div>
-        {projectNotice && <p className="project-notice" role="status">{projectNotice}</p>}
-        {savedProjects.length === 0 ? <div className="empty-projects"><FolderOpen size={22} /><b>No saved ideas yet</b><span>Save an idea to continue shaping it later.</span></div> : <div className="project-list">{savedProjects.map((project) => <article className="project-card" key={project.id}><div className="project-info"><b>{project.title}</b><small>{project.style} · {project.mode === 'i2v' ? 'Image to Video' : 'Text to Video'} · {new Date(project.updatedAt).toLocaleDateString()}</small></div><button type="button" onClick={() => openProject(project)}><FolderOpen size={15} /> Open</button><button type="button" className="delete-project" onClick={() => deleteProject(project.id)} aria-label={'Delete ' + project.title}><Trash2 size={15} /></button></article>)}</div>}
-      </section>
-      <footer>DELVA AI · FLOWVAMARKET</footer>
     </main>
   );
 }
