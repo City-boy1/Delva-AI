@@ -30,6 +30,7 @@ export default function App() {
   const [chatMessages, setChatMessages] = useState([]);
   const [chatId, setChatId] = useState(null);
   const [recentChats, setRecentChats] = useState([]);
+  const [recentProjects, setRecentProjects] = useState([]);
   const [credits, setCredits] = useState(null);
   const [creditsLoading, setCreditsLoading] = useState(false);
   const [accountUser, setAccountUser] = useState(null);
@@ -118,10 +119,51 @@ export default function App() {
     } catch (err) { setError(err.message || 'Could not load recent chats.'); }
   }
 
+  async function refreshProjects() {
+    if (!sessionToken) return;
+    try {
+      const response = await fetch(`${FLOWVA_API}/delva/workspace/projects`, { headers: { Authorization: `Bearer ${sessionToken}` } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || data.error || 'Could not load projects.');
+      setRecentProjects(Array.isArray(data.data) ? data.data : []);
+    } catch (err) { setError(err.message || 'Could not load projects.'); }
+  }
+
+  async function createNewProject() {
+    if (!sessionToken) { setError('Open DELVA from your signed-in FlowvaMarket account to create a project.'); return; }
+    setError('');
+    setProjectNotice('');
+    try {
+      const response = await fetch(`${FLOWVA_API}/delva/workspace/projects`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({
+          title: 'Untitled Project',
+          payload: { version: 1, name: 'Untitled Project', objects: [], uploads: [], media: { objects: [], audio: [] } },
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.data?.id) throw new Error(data.message || data.error || 'Could not create a new project.');
+      const nextUrl = new URL(FLOWVA_EDITOR_URL);
+      nextUrl.searchParams.set('project_id', data.data.id);
+      nextUrl.searchParams.delete('fresh');
+      nextUrl.searchParams.set('embed', '1');
+      setChatMessages([]);
+      setChatId(null);
+      setJob(null);
+      setPrompt('');
+      setEditorReady(false);
+      if (editorFrameRef.current) editorFrameRef.current.src = nextUrl.toString();
+      setProjectNotice('New editable FlowvaCanvas project created.');
+      await refreshProjects();
+    } catch (err) { setError(err.message || 'Could not create a new project.'); }
+  }
+
   useEffect(() => {
     if (!sessionToken) return;
     refreshCredits();
     refreshRecentChats();
+    refreshProjects();
     fetch(`${FLOWVA_API}/delva/workspace/me`, { headers: { Authorization: `Bearer ${sessionToken}` } })
       .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.message || 'Profile unavailable.'); setAccountUser(data.data || null); })
       .catch(() => setAccountUser(null));
@@ -466,9 +508,9 @@ export default function App() {
       <section className="delva-stage">
         <aside className="flowva-sidebar">
           <a className="flowva-wordmark" href="https://flowvamarket.com" aria-label="Flowva"><img className="flowva-logo-img" src="https://city-boy1.github.io/flowva-editor/assets/logo.jpg" alt="Flowva logo"/><b>Flowva</b></a>
-          <button className="new-project" type="button" onClick={() => { setPrompt(''); setChatMessages([]); setChatId(null); setJob(null); setError(''); }}>＋ New Project</button>
+          <button className="new-project" type="button" onClick={createNewProject}>＋ New Project</button>
           <nav className="side-nav" aria-label="Flowva navigation">
-            {['Home','Projects','Studio','Templates','Assets','Brand Kit','History','Settings'].map((item, index) => <a key={item} href={item === 'Home' ? 'https://flowvamarket.com' : undefined} className={item === 'Studio' ? 'selected' : ''}><span>{['⌂','▱','✣','▦','▧','♧','◷','⚙'][index]}</span>{item}</a>)}
+            {['Home','Projects','Studio','Templates','Assets','Brand Kit','History','Settings'].map((item, index) => <a key={item} href={['https://flowvamarket.com/','https://flowvamarket.com/dashboard.html','https://city-boy1.github.io/flowva-editor/editor.html?workspace_id=video&preset_id=video&embed=1','https://flowvamarket.com/marketplace.html','https://flowvamarket.com/dashboard.html','https://flowvamarket.com/dashboard.html','https://flowvamarket.com/dashboard.html','https://flowvamarket.com/dashboard.html'][index]} className={item === 'Studio' ? 'selected' : ''}><span>{['⌂','▱','✣','▦','▧','♧','◷','⚙'][index]}</span>{item}</a>)}
             <a className="selected delva-nav" href="#delva-chat"><span>✦</span>DELVA AI <small>Beta</small></a>
           </nav>
           <div className="sidebar-section-label">RECENT CHATS</div>
