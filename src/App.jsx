@@ -214,6 +214,13 @@ export default function App() {
 
   useEffect(() => {
     if (!sessionToken) return;
+    const onFocus = () => { refreshCredits(); refreshCreditPacks(); };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [sessionToken]);
+
+  useEffect(() => {
+    if (!sessionToken) return;
     let active = true;
     const checkEngine = async () => {
       try {
