@@ -559,8 +559,21 @@ export default function App() {
     }
   }
 
+  function sendPromptToProduction(value, selectedStyle = 'Explainer') {
+    setPrompt(value); setStyle(selectedStyle);
+    setProjectNotice('Your script is ready in the production prompt.');
+    window.requestAnimationFrame(() => {
+      document.getElementById('delva-production')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      window.setTimeout(() => document.getElementById('prompt')?.focus({ preventScroll: true }), 350);
+    });
+  }
   return (
     <main className="flowva-product">
+      <header className="delva-mobile-header" hidden={activeView !== "delva"}>
+        <a href="https://flowvamarket.com" aria-label="Flowva home"><img src="https://city-boy1.github.io/flowva-editor/assets/logo.jpg" alt="Flowva"/></a>
+        <span className="mobile-credit-pill">⚡ {creditsLoading ? "…" : (credits?.balance ?? "—")} credits</span>
+        {accountUser?.avatarUrl ? <img className="mobile-account-avatar" src={accountUser.avatarUrl} alt={accountUser.name || "Account"}/> : <span className="mobile-account-avatar">{accountUser?.name?.slice(0,1)?.toUpperCase() || "F"}</span>}
+      </header>
       <section className="delva-stage" hidden={activeView !== 'delva'}>
         <aside className="flowva-sidebar">
           <a className="flowva-wordmark" href="https://flowvamarket.com" aria-label="Flowva"><img className="flowva-logo-img" src="https://city-boy1.github.io/flowva-editor/assets/logo.jpg" alt="Flowva"/></a>
@@ -584,7 +597,7 @@ export default function App() {
           </header>
           <div className="chat-workspace" id="delva-chat">
             <div className="chat-transcript" aria-live="polite">
-              {chatMessages.length === 0 ? <div className="chat-welcome"><span className="assistant-avatar"><Sparkles size={17}/></span><div><b>DELVA AI</b><p>Tell me what you want to create. I can help shape your video idea, improve a prompt, and propose supported edits to the open FlowvaCanvas project.</p></div></div> : chatMessages.map((item,index)=><article className={`message-row ${item.role}`} key={index}><span className={item.role==='assistant'?'assistant-avatar':'user-avatar'}>{item.role==='assistant'?<Sparkles size={17} />:'You'}</span><div className="message-bubble"><small>{item.role==='assistant'?'DELVA AI':'YOU'}</small><p>{item.content}</p>{item.script&&<div className="script-card"><div className="script-card-head"><b>{item.script.title}</b><div><button type="button" onClick={()=>copyScript(item.script)}>Copy</button><button type="button" onClick={()=>downloadScript(item.script)}>Download</button></div></div>{item.script.scenes.map((scene,sceneIndex)=><div className="script-scene" key={sceneIndex}><span>{scene.start} – {scene.end}</span><div><b>{scene.section}</b><p>{scene.voiceover}</p><small>{scene.visual}</small></div></div>)}<button className="script-send" type="button" onClick={()=>sendScriptToGenerate(item.script)}>Send 15s preview to Generate →</button><small className="script-limit">Full 45-second scene assembly requires the multi-scene Wan workflow.</small></div>}{item.role==='assistant'&&<div className="chat-actions"><button type="button" onClick={()=>{setPrompt(item.content);setStyle('Explainer');setProjectNotice('DELVA response copied into the production prompt.');}}>Send to Generate →</button></div>}{item.actions?.length>0&&<div className="chat-actions">{item.actions.map((action,actionIndex)=><button type="button" key={actionIndex} onClick={()=>applyEditorAction(action)}>{action.type==='add_text'?'Add text':action.type==='replace_selected_text'?'Replace selected text':action.type==='set_selected_text_color'?'Change selected text colour':action.type==='delete_selected'?'Delete selected object':'Change background'}</button>)}</div>}</div></article>)}
+              {chatMessages.length === 0 ? <div className="chat-welcome"><span className="assistant-avatar"><Sparkles size={17}/></span><div><b>DELVA AI</b><p>Tell me what you want to create. I can help shape your video idea, improve a prompt, and propose supported edits to the open FlowvaCanvas project.</p></div></div> : chatMessages.map((item,index)=><article className={`message-row ${item.role}`} key={index}><span className={item.role==='assistant'?'assistant-avatar':'user-avatar'}>{item.role==='assistant'?<Sparkles size={17} />:'You'}</span><div className="message-bubble"><small>{item.role==='assistant'?'DELVA AI':'YOU'}</small><p>{item.content}</p>{item.script&&<div className="script-card"><div className="script-card-head"><b>{item.script.title}</b><div><button type="button" onClick={()=>copyScript(item.script)}>Copy</button><button type="button" onClick={()=>downloadScript(item.script)}>Download</button></div></div>{item.script.scenes.map((scene,sceneIndex)=><div className="script-scene" key={sceneIndex}><span>{scene.start} – {scene.end}</span><div><b>{scene.section}</b><p>{scene.voiceover}</p><small>{scene.visual}</small></div></div>)}<button className="script-send" type="button" onClick={()=>sendPromptToProduction(item.script.scenes.map(scene => scene.section + ": " + scene.visual + " Voiceover: " + scene.voiceover).join("\n\n"),"Explainer")}>Send to Generate →</button><small className="script-limit">Full 45-second scene assembly requires the multi-scene Wan workflow.</small></div>}{item.role==='assistant'&&<div className="chat-actions"><button type="button" onClick={()=>sendPromptToProduction(item.content,'Explainer')>Send to Generate →</button></div>}{item.actions?.length>0&&<div className="chat-actions">{item.actions.map((action,actionIndex)=><button type="button" key={actionIndex} onClick={()=>applyEditorAction(action)}>{action.type==='add_text'?'Add text':action.type==='replace_selected_text'?'Replace selected text':action.type==='set_selected_text_color'?'Change selected text colour':action.type==='delete_selected'?'Delete selected object':'Change background'}</button>)}</div>}</div></article>)}
               {chatBusy&&<div className="chat-typing"><i/> DELVA is thinking…</div>}
               {error&&<p className="inline-error" role="alert">{error}</p>}
             </div>
@@ -598,7 +611,7 @@ export default function App() {
           </div>
         </section>
 
-        <aside className="production-panel">
+        <aside className="production-panel" id="delva-production">
           <div className="panel-tabs"><span>PRODUCTION</span><span className="panel-beta">DELVA AI</span></div>
           <label className="field">MODE</label>
           <div className="mode-switch"><button type="button" className={mode==='t2v'?'active':''} onClick={()=>setMode('t2v')}>✣ Text-to-Video</button><button type="button" className={mode==='i2v'?'active':''} onClick={()=>setMode('i2v')}>▧ Image-to-Video</button></div>
@@ -617,6 +630,12 @@ export default function App() {
         </aside>
       </section>
 
+      <nav className="delva-mobile-nav" hidden={activeView !== "delva"} aria-label="DELVA navigation">
+        <a href="https://flowvamarket.com/"><House size={18}/><span>Home</span></a>
+        <button type="button" className="active" onClick={()=>document.getElementById("delva-chat")?.scrollIntoView({behavior:"smooth",block:"start"})}><MessageSquareText size={18}/><span>Chat</span></button>
+        <button type="button" onClick={()=>document.getElementById("delva-production")?.scrollIntoView({behavior:"smooth",block:"start"})}><Sparkles size={18}/><span>Generate</span></button>
+        <a href="https://flowvamarket.com/dashboard.html"><Folder size={18}/><span>Projects</span></a>
+      </nav>
       <section className="editor-stage" hidden={activeView !== 'editor'}>
         <div className="editor-stage-heading"><div className="step-number">2</div><div><b>FlowvaCanvas Editor — DELVA AI Inside</b><small>Whiteboard Animation · Timeline &amp; Properties</small></div><span>{editorReady?'EDITOR CONNECTED':'LOADING EDITOR'}</span><button type="button" onClick={openCanvasForCommands}>Ask DELVA to edit</button></div>
         <iframe ref={editorFrameRef} title="FlowvaCanvas video editor" src={FLOWVA_EDITOR_URL} onLoad={()=>{const target=editorFrameRef.current?.contentWindow;if(target){editorWindowRef.current=target;setEditorReady(true);}}} allow="clipboard-read; clipboard-write; fullscreen" />
