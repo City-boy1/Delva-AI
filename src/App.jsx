@@ -32,6 +32,7 @@ export default function App() {
   const [recentChats, setRecentChats] = useState([]);
   const [credits, setCredits] = useState(null);
   const [creditsLoading, setCreditsLoading] = useState(false);
+  const [accountUser, setAccountUser] = useState(null);
   const [chatInput, setChatInput] = useState('');
   const [chatBusy, setChatBusy] = useState(false);
   const [editorReady, setEditorReady] = useState(false);
@@ -121,7 +122,14 @@ export default function App() {
     if (!sessionToken) return;
     refreshCredits();
     refreshRecentChats();
+    fetch(`${FLOWVA_API}/delva/workspace/me`, { headers: { Authorization: `Bearer ${sessionToken}` } })
+      .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.message || 'Profile unavailable.'); setAccountUser(data.data || null); })
+      .catch(() => setAccountUser(null));
   }, [sessionToken]);
+
+  useEffect(() => {
+    if (job?.status === 'failed' || job?.status === 'completed') refreshCredits();
+  }, [job?.status]);
 
   useEffect(() => {
     if (!sessionToken) return;
@@ -441,7 +449,7 @@ export default function App() {
             {recentChats.length ? recentChats.slice(0,4).map(item=><button type="button" key={item.id} className={chatId===item.id?'active-chat':''} onClick={()=>openRecentChat(item.id)}><span>▤</span>{item.title}</button>) : <p>{sessionState==='ready'?'Your saved conversations will appear here.':'Sign in to load your chats.'}</p>}
           </div>
           <div className="credit-card"><b>Credits</b><strong>{creditsLoading?'Loading balance…':credits? `${credits.balance} credits available`:'Credit balance unavailable'}</strong><small>Generation cost: 10 credits per current Wan 2.2 clip.</small><button type="button" disabled>Buy credits</button></div>
-          <div className="account-card"><span className="avatar">F</span><div><b>Flowva account</b><small>{sessionState === 'ready' ? 'Connected' : 'Sign-in required'}</small></div></div>
+          <div className="account-card">{accountUser?.avatarUrl?<img className="avatar" src={accountUser.avatarUrl} alt=""/>:<span className="avatar">{accountUser?.name?.slice(0,1)?.toUpperCase()||'F'}</span>}<div><b>{accountUser?.name||'Flowva account'}</b><small>{accountUser?.role|| (sessionState === 'ready' ? 'Connected' : 'Sign-in required')}</small></div></div>
         </aside>
 
         <section className="delva-chat-column">
