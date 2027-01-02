@@ -18,3 +18,16 @@
 .script-send{margin:8px 9px 4px;border:0;border-radius:6px;padding:7px 9px;background:linear-gradient(100deg,#4f46e5,#7c3aed);color:#fff;font-size:9px;font-weight:700}
 .script-limit{display:block;margin:0 9px 8px;color:#92400e;font-size:8px;line-height:1.35}
 .style-note{display:block;margin:-5px 0 8px;color:#64748b;font-size:8px;line-height:1.35}
+
+.credit-modal-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:rgba(15,23,42,.48);backdrop-filter:blur(4px)}
+.credit-modal{width:min(420px,100%);padding:18px;border:1px solid #e2e8f0;border-radius:13px;background:#fff;box-shadow:0 24px 70px #0f172a33;color:#0f172a}
+.credit-modal>header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px}
+.credit-modal h2{margin:0;font-size:15px}
+.credit-modal header p{margin:4px 0 0;color:#64748b;font-size:10px}
+.credit-modal header>button{border:0;background:#f1f5f9;border-radius:6px;width:27px;height:27px;color:#475569}
+.credit-pack{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #e2e8f0}
+.credit-pack>div{display:grid;gap:3px}
+.credit-pack b{font-size:11px}
+.credit-pack small{font-size:9px;color:#64748b}
+.credit-pack button{border:0;border-radius:6px;padding:7px 10px;background:linear-gradient(100deg,#4f46e5,#7c3aed);color:#fff;font-size:9px;font-weight:700}
+.credit-empty{color:#64748b;font-size:10px;line-height:1.5}
