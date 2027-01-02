@@ -258,7 +258,7 @@ export default function App() {
     const editorOrigin = new URL(FLOWVA_EDITOR_URL).origin;
     function onEditorMessage(event) {
       if (event.origin !== editorOrigin || event.source !== editorFrameRef.current?.contentWindow) return;
-      if (event.data?.type === 'FLOWVA_EDITOR_READY') {
+      if (event.data?.type === 'FLOWVA_DELVA_OPEN') {\n        document.getElementById('prompt')?.focus();\n        return;\n      }\n      if (event.data?.type === 'FLOWVA_EDITOR_READY') {
         editorWindowRef.current = event.source;
         setEditorReady(true);
         return;
