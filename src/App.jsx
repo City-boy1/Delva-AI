@@ -8,7 +8,7 @@ const styles = ['Whiteboard', '2D', '3D', 'Explainer', '4D-style'];
 
 export default function App() {
   const [mode, setMode] = useState('t2v');
-  const [style, setStyle] = useState('2D');
+  const [style, setStyle] = useState('Whiteboard');
   const [prompt, setPrompt] = useState('');
   const [image, setImage] = useState(null);
   const [job, setJob] = useState(null);
@@ -28,6 +28,10 @@ export default function App() {
   const [savedProjects, setSavedProjects] = useState([]);
   const [projectNotice, setProjectNotice] = useState('');
   const [chatMessages, setChatMessages] = useState([]);
+  const [chatId, setChatId] = useState(null);
+  const [recentChats, setRecentChats] = useState([]);
+  const [credits, setCredits] = useState(null);
+  const [creditsLoading, setCreditsLoading] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [chatBusy, setChatBusy] = useState(false);
   const [editorReady, setEditorReady] = useState(false);
@@ -90,6 +94,34 @@ export default function App() {
     establishSession();
     return () => { active = false; };
   }, []);
+
+  async function refreshCredits() {
+    if (!sessionToken) return;
+    setCreditsLoading(true);
+    try {
+      const response = await fetch(`${FLOWVA_API}/delva/workspace/credits`, { headers: { Authorization: `Bearer ${sessionToken}` } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || data.error || 'Could not load credits.');
+      setCredits(data.data || data);
+    } catch (err) { setError(err.message || 'Could not load your credit balance.'); }
+    finally { setCreditsLoading(false); }
+  }
+
+  async function refreshRecentChats() {
+    if (!sessionToken) return;
+    try {
+      const response = await fetch(`${FLOWVA_API}/delva/workspace/chats`, { headers: { Authorization: `Bearer ${sessionToken}` } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || data.error || 'Could not load recent chats.');
+      setRecentChats(Array.isArray(data.data) ? data.data : []);
+    } catch (err) { setError(err.message || 'Could not load recent chats.'); }
+  }
+
+  useEffect(() => {
+    if (!sessionToken) return;
+    refreshCredits();
+    refreshRecentChats();
+  }, [sessionToken]);
 
   useEffect(() => {
     if (!sessionToken) return;
@@ -219,6 +251,24 @@ export default function App() {
     setChatBusy(true);
     setError('');
     try {
+      let activeChatId = chatId;
+      if (!activeChatId) {
+        const createResponse = await fetch(`${FLOWVA_API}/delva/workspace/chats`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+          body: JSON.stringify({ title: message.slice(0, 90) }),
+        });
+        const created = await createResponse.json();
+        if (!createResponse.ok) throw new Error(created.message || created.error || 'Could not start a saved chat.');
+        activeChatId = created.data.id;
+        setChatId(activeChatId);
+      }
+      const persistUser = await fetch(`${FLOWVA_API}/delva/workspace/chats/${encodeURIComponent(activeChatId)}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({ role: 'user', content: message }),
+      });
+      if (!persistUser.ok) throw new Error('Could not save your message.');
       const response = await fetch(`${FLOWVA_API}/delva/assistant/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
@@ -228,16 +278,33 @@ export default function App() {
       if (!response.ok) throw new Error(data.message || data.error || 'DELVA could not reply.');
       const result = data.result || data.data?.result || data.data || {};
       if (typeof result.reply !== 'string') throw new Error('DELVA returned an invalid assistant reply.');
-      setChatMessages([...nextMessages, {
-        role: 'assistant',
-        content: result.reply,
-        actions: Array.isArray(result.actions) ? result.actions : [],
-      }].slice(-12));
+      const assistantMessage = { role: 'assistant', content: result.reply, actions: Array.isArray(result.actions) ? result.actions : [] };
+      setChatMessages([...nextMessages, assistantMessage].slice(-12));
+      await fetch(`${FLOWVA_API}/delva/workspace/chats/${encodeURIComponent(activeChatId)}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({ role: 'assistant', content: assistantMessage.content, actions: assistantMessage.actions }),
+      });
+      refreshRecentChats();
     } catch (err) {
       setChatMessages([...nextMessages, { role: 'assistant', content: err.message || 'The creative assistant is unavailable.', actions: [] }].slice(-12));
     } finally {
       setChatBusy(false);
     }
+  }
+
+  async function openRecentChat(id) {
+    if (!sessionToken || chatBusy) return;
+    try {
+      const response = await fetch(`${FLOWVA_API}/delva/workspace/chats/${encodeURIComponent(id)}/messages`, {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || data.error || 'Could not open this conversation.');
+      setChatId(id);
+      setChatMessages((data.data?.messages || []).map(item => ({ role: item.role, content: item.content, actions: Array.isArray(item.actions) ? item.actions : [] })));
+      setError('');
+    } catch (err) { setError(err.message || 'Could not open this conversation.'); }
   }
 
   function applyEditorAction(action) {
@@ -346,11 +413,12 @@ export default function App() {
 
       const response = await fetch(
         `${FLOWVA_API}/delva/${mode === 't2v' ? 'text-to-video' : 'image-to-video'}`,
-        { method: 'POST', headers: { Authorization: `Bearer ${sessionToken}` }, body },
+        { method: 'POST', headers: { Authorization: `Bearer ${sessionToken}`, 'Idempotency-Key': globalThis.crypto?.randomUUID?.() || String(Date.now()) }, body },
       );
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || data.error || 'Generation request failed.');
       setJob(data.data || data);
+      refreshCredits();
     } catch (err) {
       setError(err.message || 'Something went wrong. Please try again.');
     } finally {
@@ -363,16 +431,16 @@ export default function App() {
       <section className="delva-stage">
         <aside className="flowva-sidebar">
           <a className="flowva-wordmark" href="https://flowvamarket.com" aria-label="Flowva"><img className="flowva-logo-img" src="https://city-boy1.github.io/flowva-editor/assets/logo.jpg" alt="Flowva logo"/><b>Flowva</b></a>
-          <button className="new-project" type="button" onClick={() => { setPrompt(''); setChatMessages([]); setJob(null); setError(''); }}>＋ New Project</button>
+          <button className="new-project" type="button" onClick={() => { setPrompt(''); setChatMessages([]); setChatId(null); setJob(null); setError(''); }}>＋ New Project</button>
           <nav className="side-nav" aria-label="Flowva navigation">
             {['Home','Projects','Studio','Templates','Assets','Brand Kit','History','Settings'].map((item, index) => <a key={item} href={item === 'Home' ? 'https://flowvamarket.com' : undefined} className={item === 'Studio' ? 'selected' : ''}><span>{['⌂','▱','✣','▦','▧','♧','◷','⚙'][index]}</span>{item}</a>)}
             <a className="selected delva-nav" href="#delva-chat"><span>✦</span>DELVA AI <small>Beta</small></a>
           </nav>
           <div className="sidebar-section-label">RECENT CHATS</div>
           <div className="recent-list">
-            {chatMessages.length ? <button type="button" onClick={() => document.getElementById('delva-chat-input')?.focus()}><span>▤</span>{chatMessages.find(m=>m.role==='user')?.content?.slice(0,25) || 'Current chat'}…</button> : <p>Your recent conversations will appear here when chat history is connected.</p>}
+            {recentChats.length ? recentChats.slice(0,4).map(item=><button type="button" key={item.id} className={chatId===item.id?'active-chat':''} onClick={()=>openRecentChat(item.id)}><span>▤</span>{item.title}</button>) : <p>{sessionState==='ready'?'Your saved conversations will appear here.':'Sign in to load your chats.'}</p>}
           </div>
-          <div className="credit-card"><b>Credits</b><strong>Wallet connection pending</strong><small>Balance is loaded from Flowva billing when available.</small><button type="button" onClick={() => setError('Credit purchases are managed by your Flowva account.')}>View wallet</button></div>
+          <div className="credit-card"><b>Credits</b><strong>{creditsLoading?'Loading balance…':credits? `${credits.balance} credits available`:'Credit balance unavailable'}</strong><small>Generation cost: 10 credits per current Wan 2.2 clip.</small><button type="button" disabled>Buy credits</button></div>
           <div className="account-card"><span className="avatar">F</span><div><b>Flowva account</b><small>{sessionState === 'ready' ? 'Connected' : 'Sign-in required'}</small></div></div>
         </aside>
 
@@ -409,7 +477,7 @@ export default function App() {
           <div className="prompt-count">{prompt.length}/5000</div>
           <div className="creation-settings"><label>DURATION<select value={duration} onChange={event=>setDuration(event.target.value)}><option>5 seconds</option><option>10 seconds</option><option>15 seconds</option></select></label><label>ASPECT RATIO<select value={aspectRatio} onChange={event=>setAspectRatio(event.target.value)}><option>16:9</option><option>9:16</option><option>1:1</option></select></label></div>
           <div className="settings-extra"><label>MOOD<input value={mood} maxLength={80} onChange={event=>setMood(event.target.value)}/></label><label>CAMERA<input value={camera} maxLength={120} onChange={event=>setCamera(event.target.value)}/></label></div>
-          <button className="generate" disabled={busy||sessionState!=='ready'||(mode==='i2v'&&!image)} onClick={generate}><span>✦</span>{busy?'Submitting…':'Generate Video'}<small>Wan 2.2</small></button>
+          <button className="generate" disabled={busy||sessionState!=='ready'||(mode==='i2v'&&!image)||!credits||credits.balance<10} onClick={generate}><span>✦</span>{busy?'Submitting…':'Generate Video'}<small>10 credits</small></button>
           {mode==='i2v'&&!image&&<small className="upload-required">Upload an image to continue.</small>}
           <p className="render-note">Wan 2.2 · Flowva generation engine · No third-party video provider</p>
           {job&&<div className="job" aria-live="polite"><b>Generation {job.status||'submitted'}</b><code>{job.promptId}</code><small>{job.status==='failed'?(job.message||'Generation failed. Check engine logs.'):job.status==='completed'?'Your DELVA video is ready.':job.status==='queued'?'Your request is waiting for the GPU.':'DELVA is processing your request.'}</small>{job.status==='completed'&&videoObjectUrl&&<><video controls playsInline src={videoObjectUrl}/><button type="button" className="open-editor" onClick={openInFlowvaCanvas}>Add generated video to FlowvaCanvas</button></>}</div>}
