@@ -563,7 +563,7 @@ export default function App() {
     <main className="flowva-product">
       <section className="delva-stage" hidden={activeView !== 'delva'}>
         <aside className="flowva-sidebar">
-          <a className="flowva-wordmark" href="https://flowvamarket.com" aria-label="Flowva"><img className="flowva-logo-img" src="https://city-boy1.github.io/flowva-editor/assets/logo.jpg" alt="Flowva logo"/><b>Flowva</b></a>
+          <a className="flowva-wordmark" href="https://flowvamarket.com" aria-label="Flowva"><img className="flowva-logo-img" src="https://city-boy1.github.io/flowva-editor/assets/logo.jpg" alt="Flowva"/></a>
           <button className="new-project" type="button" onClick={createNewProject}>＋ New Project</button>
           <nav className="side-nav" aria-label="Flowva navigation">
             {['Home','Projects','Studio','Templates','Assets','Brand Kit','History','Settings'].map((item, index) => { const Icon=[House,Folder,Clapperboard,LayoutGrid,Images,BriefcaseBusiness,Clock3,Settings][index]; return <a key={item} href={index===2?'#editor':['https://flowvamarket.com/','https://flowvamarket.com/dashboard.html','','https://flowvamarket.com/marketplace.html','https://flowvamarket.com/dashboard.html','https://flowvamarket.com/dashboard.html','https://flowvamarket.com/dashboard.html','https://flowvamarket.com/dashboard.html'][index]} onClick={index===2?(event)=>{event.preventDefault();setActiveView('editor');}:undefined} className={index===2&&activeView==='editor'?'selected':''}><span className="nav-icon"><Icon size={15} strokeWidth={1.8}/></span>{item}</a>; })}
