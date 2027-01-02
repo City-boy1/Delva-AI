@@ -455,7 +455,11 @@ export default function App() {
     const editorOrigin = new URL(FLOWVA_EDITOR_URL).origin;
     function onEditorMessage(event) {
       if (event.origin !== editorOrigin || event.source !== editorFrameRef.current?.contentWindow) return;
-      if (event.data?.type === 'FLOWVA_DELVA_EDIT') {\n        document.getElementById('delva-chat-input')?.focus();\n        return;\n      }\n      if (event.data?.type === 'FLOWVA_DELVA_OPEN') {
+      if (event.data?.type === 'FLOWVA_DELVA_EDIT') {
+        document.getElementById('delva-chat-input')?.focus();
+        return;
+      }
+      if (event.data?.type === 'FLOWVA_DELVA_OPEN') {
         document.getElementById('prompt')?.focus();
         return;
       }
