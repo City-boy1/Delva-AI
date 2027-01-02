@@ -177,48 +177,25 @@ export default function App() {
   }
   function openInFlowvaCanvas() {
     if (!videoBlob) return;
-    const embeddedEditor = editorFrameRef.current?.contentWindow;
-    if (embeddedEditor) editorWindowRef.current = embeddedEditor;
+    const editor = editorFrameRef.current?.contentWindow;
+    if (!editor || !editorReady) {
+      setError('FlowvaCanvas is still loading. Please wait until the editor is ready.');
+      return;
+    }
     const editorOrigin = new URL(FLOWVA_EDITOR_URL).origin;
-    const sendVideo = (target) => {
-      target.postMessage({
-        type: 'FLOWVA_DELVA_LOAD_VIDEO',
-        blob: videoBlob,
-        mime: videoBlob.type || 'video/mp4',
-        filename: 'DELVA-generation.mp4',
-        generation: {
-          prompt, style, duration, aspectRatio, mood, camera,
-          promptId: job?.promptId || '',
-          generatedAt: new Date().toISOString(),
-        },
-      }, editorOrigin);
-      setProjectNotice('Generated video sent to FlowvaCanvas. You can now edit it on the timeline.');
-    };
-    const existing = editorWindowRef.current;
-    if (existing && !existing.closed && editorReady) {
-      existing.focus();
-      sendVideo(existing);
-      return;
-    }
-    const editorWindow = window.open(FLOWVA_EDITOR_URL, '_blank');
-    if (!editorWindow) {
-      setError('Your browser blocked the editor window. Allow pop-ups for DELVA and try again.');
-      return;
-    }
-    editorWindowRef.current = editorWindow;
-    setEditorReady(false);
-    const onEditorReady = (event) => {
-      if (event.source !== editorWindow || event.origin !== editorOrigin || event.data?.type !== 'FLOWVA_EDITOR_READY') return;
-      window.removeEventListener('message', onEditorReady);
-      clearTimeout(timeout);
-      setEditorReady(true);
-      sendVideo(editorWindow);
-    };
-    const timeout = setTimeout(() => {
-      window.removeEventListener('message', onEditorReady);
-      setError('FlowvaCanvas did not become ready. Please try opening it again.');
-    }, 20000);
-    window.addEventListener('message', onEditorReady);
+    editorWindowRef.current = editor;
+    editor.postMessage({
+      type: 'FLOWVA_DELVA_LOAD_VIDEO',
+      blob: videoBlob,
+      mime: videoBlob.type || 'video/mp4',
+      filename: 'DELVA-generation.mp4',
+      generation: {
+        prompt, style, duration, aspectRatio, mood, camera,
+        promptId: job?.promptId || '',
+        generatedAt: new Date().toISOString(),
+      },
+    }, editorOrigin);
+    setProjectNotice('Generated video sent to FlowvaCanvas. It is now available as an editable video layer.');
   }
 
   function openCanvasForCommands() {
@@ -228,7 +205,7 @@ export default function App() {
       return;
     }
     editorWindowRef.current = embeddedEditor;
-    setEditorReady(true);
+    if (!editorReady) { setError('FlowvaCanvas is still loading. Please wait a moment.'); return; }
     setProjectNotice('FlowvaCanvas is ready. Describe the edit you want DELVA to propose.');
   }
 
