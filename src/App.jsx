@@ -255,6 +255,12 @@ export default function App() {
   }
 
   useEffect(() => {
+    if (!sessionToken || !editorReady) return;
+    const editor = editorFrameRef.current?.contentWindow;
+    if (editor) editor.postMessage({ type: 'FLOWVA_DELVA_SESSION', accessToken: sessionToken }, new URL(FLOWVA_EDITOR_URL).origin);
+  }, [sessionToken, editorReady]);
+
+  useEffect(() => {
     const editorOrigin = new URL(FLOWVA_EDITOR_URL).origin;
     function onEditorMessage(event) {
       if (event.origin !== editorOrigin || event.source !== editorFrameRef.current?.contentWindow) return;
