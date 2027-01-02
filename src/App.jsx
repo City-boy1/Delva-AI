@@ -286,12 +286,12 @@ export default function App() {
       if (!response.ok) throw new Error(data.message || data.error || 'DELVA could not reply.');
       const result = data.result || data.data?.result || data.data || {};
       if (typeof result.reply !== 'string') throw new Error('DELVA returned an invalid assistant reply.');
-      const assistantMessage = { role: 'assistant', content: result.reply, actions: Array.isArray(result.actions) ? result.actions : [] };
+      const assistantMessage = { role: 'assistant', content: result.reply, actions: Array.isArray(result.actions) ? result.actions : [], script: result.script || null };
       setChatMessages([...nextMessages, assistantMessage].slice(-12));
       await fetch(`${FLOWVA_API}/delva/workspace/chats/${encodeURIComponent(activeChatId)}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
-        body: JSON.stringify({ role: 'assistant', content: assistantMessage.content, actions: assistantMessage.actions }),
+        body: JSON.stringify({ role: 'assistant', content: assistantMessage.content, actions: [...assistantMessage.actions, ...(assistantMessage.script ? [{ type: 'script_data', script: assistantMessage.script }] : [])] }),
       });
       refreshRecentChats();
     } catch (err) {
@@ -310,9 +310,36 @@ export default function App() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || data.error || 'Could not open this conversation.');
       setChatId(id);
-      setChatMessages((data.data?.messages || []).map(item => ({ role: item.role, content: item.content, actions: Array.isArray(item.actions) ? item.actions : [] })));
+      setChatMessages((data.data?.messages || []).map(item => { const stored = Array.isArray(item.actions) ? item.actions : []; const scriptRecord = stored.find(action => action?.type === 'script_data'); return { role: item.role, content: item.content, actions: stored.filter(action => action?.type !== 'script_data'), script: scriptRecord?.script || null }; }));
       setError('');
     } catch (err) { setError(err.message || 'Could not open this conversation.'); }
+  }
+
+  function scriptText(script) {
+    return [script.title, ...script.scenes.map(scene => `${scene.start}–${scene.end} · ${scene.section}\nVoiceover: ${scene.voiceover}\nVisual: ${scene.visual}`)].join('\n\n');
+  }
+
+  async function copyScript(script) {
+    try { await navigator.clipboard.writeText(scriptText(script)); setProjectNotice('Script copied.'); }
+    catch { setError('Clipboard access is unavailable in this browser.'); }
+  }
+
+  function downloadScript(script) {
+    const blob = new Blob([scriptText(script)], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = (script.title || 'DELVA-script').replace(/[^a-z0-9-]+/gi, '-').toLowerCase() + '.txt';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function sendScriptToGenerate(script) {
+    setPrompt(script.scenes.map(scene => `${scene.section}: ${scene.visual} Voiceover: ${scene.voiceover}`).join('\n\n'));
+    setStyle('Explainer');
+    setDuration('15 seconds');
+    setProjectNotice('Script sent as a 15-second preview prompt. The current Wan 2.2 workflow supports single clips up to 15 seconds; full 45-second scene assembly is not yet enabled.');
+    document.getElementById('prompt')?.focus();
   }
 
   function applyEditorAction(action) {
@@ -459,7 +486,7 @@ export default function App() {
           </header>
           <div className="chat-workspace" id="delva-chat">
             <div className="chat-transcript" aria-live="polite">
-              {chatMessages.length === 0 ? <div className="chat-welcome"><span className="assistant-avatar">✦</span><div><b>DELVA AI</b><p>Tell me what you want to create. I can help shape your video idea, improve a prompt, and propose supported edits to the open FlowvaCanvas project.</p></div></div> : chatMessages.map((item,index)=><article className={`message-row ${item.role}`} key={index}><span className={item.role==='assistant'?'assistant-avatar':'user-avatar'}>{item.role==='assistant'?'✦':'You'}</span><div className="message-bubble"><small>{item.role==='assistant'?'DELVA AI':'YOU'}</small><p>{item.content}</p>{item.role==='assistant'&&<div className="chat-actions"><button type="button" onClick={()=>{setPrompt(item.content);setStyle('Explainer');setProjectNotice('DELVA response copied into the production prompt.');}}>Send to Generate →</button></div>}{item.actions?.length>0&&<div className="chat-actions">{item.actions.map((action,actionIndex)=><button type="button" key={actionIndex} onClick={()=>applyEditorAction(action)}>{action.type==='add_text'?'Add text':action.type==='replace_selected_text'?'Replace selected text':action.type==='delete_selected'?'Delete selected object':'Change background'}</button>)}</div>}</div></article>)}
+              {chatMessages.length === 0 ? <div className="chat-welcome"><span className="assistant-avatar">✦</span><div><b>DELVA AI</b><p>Tell me what you want to create. I can help shape your video idea, improve a prompt, and propose supported edits to the open FlowvaCanvas project.</p></div></div> : chatMessages.map((item,index)=><article className={`message-row ${item.role}`} key={index}><span className={item.role==='assistant'?'assistant-avatar':'user-avatar'}>{item.role==='assistant'?'✦':'You'}</span><div className="message-bubble"><small>{item.role==='assistant'?'DELVA AI':'YOU'}</small><p>{item.content}</p>{item.script&&<div className="script-card"><div className="script-card-head"><b>{item.script.title}</b><div><button type="button" onClick={()=>copyScript(item.script)}>Copy</button><button type="button" onClick={()=>downloadScript(item.script)}>Download</button></div></div>{item.script.scenes.map((scene,sceneIndex)=><div className="script-scene" key={sceneIndex}><span>{scene.start} – {scene.end}</span><div><b>{scene.section}</b><p>{scene.voiceover}</p><small>{scene.visual}</small></div></div>)}<button className="script-send" type="button" onClick={()=>sendScriptToGenerate(item.script)}>Send 15s preview to Generate →</button><small className="script-limit">Full 45-second scene assembly requires the multi-scene Wan workflow.</small></div>}{item.role==='assistant'&&<div className="chat-actions"><button type="button" onClick={()=>{setPrompt(item.content);setStyle('Explainer');setProjectNotice('DELVA response copied into the production prompt.');}}>Send to Generate →</button></div>}{item.actions?.length>0&&<div className="chat-actions">{item.actions.map((action,actionIndex)=><button type="button" key={actionIndex} onClick={()=>applyEditorAction(action)}>{action.type==='add_text'?'Add text':action.type==='replace_selected_text'?'Replace selected text':action.type==='delete_selected'?'Delete selected object':'Change background'}</button>)}</div>}</div></article>)}
               {chatBusy&&<div className="chat-typing"><i/> DELVA is thinking…</div>}
               {error&&<p className="inline-error" role="alert">{error}</p>}
             </div>
