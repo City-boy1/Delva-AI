@@ -352,7 +352,7 @@ export default function App() {
     <main className="flowva-product">
       <section className="delva-stage">
         <aside className="flowva-sidebar">
-          <a className="flowva-wordmark" href="https://flowvamarket.com" aria-label="Flowva"><span className="flowva-mark">F</span><b>Flowva</b></a>
+          <a className="flowva-wordmark" href="https://flowvamarket.com" aria-label="Flowva"><img className="flowva-logo-img" src="https://city-boy1.github.io/flowva-editor/assets/logo.jpg" alt="Flowva logo"/><b>Flowva</b></a>
           <button className="new-project" type="button" onClick={() => { setPrompt(''); setChatMessages([]); setJob(null); setError(''); }}>＋ New Project</button>
           <nav className="side-nav" aria-label="Flowva navigation">
             {['Home','Projects','Studio','Templates','Assets','Brand Kit','History','Settings'].map((item, index) => <a key={item} href={item === 'Home' ? 'https://flowvamarket.com' : undefined} className={item === 'Studio' ? 'selected' : ''}><span>{['⌂','▱','✣','▦','▧','♧','◷','⚙'][index]}</span>{item}</a>)}
